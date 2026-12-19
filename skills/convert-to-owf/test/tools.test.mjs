@@ -142,18 +142,21 @@ test("a place in pieces and a place on no map are noted; guesses are listed", ()
 });
 
 test("the command line: build, draw alone and over a picture, ruler", () => {
-  const dir = two({ picture: { file: "map.png", cell: 20, left: 10, top: 10 }, doors: [{ id: "d", a: "hall", b: "cell", nature: "door" }] });
+  const dir = fs.realpathSync(two({ picture: { file: "map.png", cell: 20, left: 10, top: 10 }, doors: [{ id: "d", a: "hall", b: "cell", nature: "door" }] }));
   const pic = path.join(dir, "maps", "map.png"), owf = path.join(dir, "w.owf");
-  savePng('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120"><rect x="30" y="30" width="60" height="60" fill="#ccc"/></svg>', pic, 200);
-  const run = (...a) => execFileSync(process.execPath, [CLI, ...a], { encoding: "utf8" });
+  const before = process.cwd();
+  process.chdir(dir);
+  savePng('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120"><rect x="30" y="30" width="60" height="60" fill="#ccc"/></svg>', "maps/map.png", 200);
+  process.chdir(before);
+  const run = (...a) => execFileSync(process.execPath, [CLI, ...a], { encoding: "utf8", cwd: dir });
   assert.match(run("build", dir, "--out", owf), /2 locations have a floor plan/);
   for (const args of [["draw", owf, "--out", path.join(dir, "o1")], ["draw", owf, "--draft", dir, "--out", path.join(dir, "o2")]]) assert.ok(loadPicture(run(...args).trim()).w > 100);
   for (const more of [[], ["--cell", "20", "--left", "10", "--top", "10"], ["--cell", "20", "--hex", "--crop", "0,0,4,4"]]) assert.ok(loadPicture(run("ruler", pic, "--out", path.join(dir, "r.png"), ...more).trim()).w > 100);
 });
 
 test("the command line: a draft with errors is not written", () => {
-  const dir = two({ rooms: { ghost: "1,1" } });
-  const r = spawnSync(process.execPath, [CLI, "build", dir, "--out", path.join(dir, "w.owf")], { encoding: "utf8" });
+  const dir = fs.realpathSync(two({ rooms: { ghost: "1,1" } }));
+  const r = spawnSync(process.execPath, [CLI, "build", dir, "--out", path.join(dir, "w.owf")], { encoding: "utf8", cwd: dir });
   assert.equal(r.status, 1);
   assert.match(r.stdout, /Not written/);
   assert.ok(!fs.existsSync(path.join(dir, "w.owf")));
@@ -198,4 +201,16 @@ test("the example map of the guide builds", () => {
     "maps/cave.yaml": map,
   }));
   assert.deepEqual(r.errors, []);
+});
+
+test("nothing is written outside the folder the command runs in", () => {
+  const dir = fs.realpathSync(two({}, {})), away = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "owf-away-")));
+  fs.symlinkSync(away, path.join(dir, "link"));
+  fs.symlinkSync(path.join(away, "x.owf"), path.join(dir, "link.owf"));
+  fs.writeFileSync(path.join(dir, "a.yaml"), YAML.stringify(room("hall")));
+  fs.writeFileSync(path.join(dir, "maps", "keep.yaml"), YAML.stringify({ of: "keep", rooms: { hall: "1,1-3,3", cell: "4,1-5,3" }, doors: [{ id: "d", a: "hall", b: "cell", nature: "door" }] }));
+  const run = (out) => spawnSync(process.execPath, [CLI, "build", dir, "--out", out], { encoding: "utf8", cwd: dir });
+  assert.equal(run("ok/w.owf").status, 0);
+  for (const out of ["../w.owf", path.join(away, "w.owf"), "link/w.owf", "link.owf", "w.yaml"]) assert.equal(run(out).status, 1, out);
+  assert.deepEqual(fs.readdirSync(away), []);
 });

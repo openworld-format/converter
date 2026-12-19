@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import { Resvg } from "@resvg/resvg-js";
 import { DMShape } from "openworld-core";
+import { outputPath } from "./output.mjs";
 
 const n1 = (v) => Math.round(v * 10) / 10;
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -27,7 +28,7 @@ export function loadPicture(file) {
 }
 
 export function savePng(svg, out, width) {
-  fs.writeFileSync(out, new Resvg(svg, { fitTo: { mode: "width", value: Math.round(width) }, background: "#fff", font: { loadSystemFonts: true, defaultFontFamily: "Arial" } }).render().asPng());
+  fs.writeFileSync(outputPath(out), new Resvg(svg, { fitTo: { mode: "width", value: Math.round(width) }, background: "#fff", font: { loadSystemFonts: true, defaultFontFamily: "Arial" } }).render().asPng());
   return out;
 }
 

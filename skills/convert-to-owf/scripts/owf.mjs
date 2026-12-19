@@ -5,6 +5,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { build } from "./lib/build.mjs";
 import { drawMap, mapsOf, read } from "./lib/draw.mjs";
+import { outputPath } from "./lib/output.mjs";
 import { ruler } from "./lib/picture.mjs";
 
 const USAGE = `node owf.mjs ruler <picture> [--out ruler.png] [--cell 24 | --cell 24,23.5] [--left 0] [--top 0] [--hex] [--crop x1,y1,x2,y2]
@@ -13,7 +14,8 @@ const USAGE = `node owf.mjs ruler <picture> [--out ruler.png] [--cell 24 | --cel
 node owf.mjs build <draft folder> [--out world.owf]
     Cuts the draft's maps into floor plans, checks the world, writes it when it has no errors.
 node owf.mjs draw <world.owf> [--draft <draft folder>] [--out folder] [--map name] [--crop x1,y1,x2,y2]
-    Draws every map of the world; with --draft, over the pictures its map files name.`;
+    Draws every map of the world; with --draft, over the pictures its map files name.
+Results are written only inside the folder the command runs in.`;
 
 const OPTIONS = {
   out: { type: "string" }, cell: { type: "string" }, left: { type: "string" }, top: { type: "string" },
@@ -53,18 +55,17 @@ function runBuild([dir], o) {
   if (r.world) console.log(`\n${count(r.world)}`);
   if (r.errors.length || !r.world) { console.log("\nNot written: correct the errors first."); process.exitCode = 1; return; }
   const out = o.out ?? `${path.basename(path.resolve(dir))}.owf`;
-  fs.writeFileSync(out, `${JSON.stringify(r.world, null, 1)}\n`);
+  fs.writeFileSync(outputPath(out), `${JSON.stringify(r.world, null, 1)}\n`);
   console.log(`\nWritten: ${out}`);
 }
 
 function runDraw([file], o) {
   const core = read(JSON.parse(fs.readFileSync(file, "utf8")));
   const dir = o.out ?? "maps-drawn";
-  fs.mkdirSync(dir, { recursive: true });
   const drafts = o.draft ? build(o.draft).plans.map((p) => ({ ...p.map, name: path.basename(p.name, ".yaml"), dir: path.join(o.draft, "maps") })) : [];
   const maps = drafts.length ? drafts : mapsOf(core).map((m) => ({ ...m, name: m.level ? `${m.of}-${m.level}` : m.of }));
   for (const m of maps.filter((x) => !o.map || x.name === o.map)) {
-    const png = drawMap(core, { ...m, crop: numbers(o.crop, "crop", [4]) }, path.join(dir, `${m.name}.png`));
+    const png = drawMap(core, { ...m, crop: numbers(o.crop, "crop", [4]) }, path.join(dir, `${path.basename(m.name)}.png`));
     console.log(png ?? `${m.name}: nothing is placed on it`);
   }
 }

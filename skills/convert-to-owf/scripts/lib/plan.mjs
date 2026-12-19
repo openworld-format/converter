@@ -8,7 +8,7 @@ const KEYS = new Set(["of", "level", "hex", "picture", "rooms", "plan", "letters
 /** places from a drawing in letters: one letter per place */
 function fromLetters(map, put, problems) {
   const letters = map.letters ?? {};
-  String(map.plan).replace(/\n+$/, "").split("\n").forEach((row, y) => [...row].forEach((c, x) => {
+  String(map.plan).split("\n").forEach((row, y) => [...row].forEach((c, x) => {
     if (c === " " || c === ".") return;
     if (letters[c]) put(letters[c], x, y);
     else problems.add(`plan: the letter "${c}" (first at ${key(x, y)}) is not in letters`);

@@ -23,7 +23,8 @@ The tools need Node 20 or later. `SKILL` below is this skill's folder. Once per 
 cd "$SKILL" && [ -d node_modules ] || npm install --omit=dev
 ```
 
-Work in a new folder next to where the result should go (`<name>-draft/`), never inside the skill.
+Work in a new folder next to where the result should go (`<name>-draft/`), never inside the skill. Run the
+tools from the folder that holds it: they write only inside the folder they are run in.
 
 ## What to be faithful to
 
