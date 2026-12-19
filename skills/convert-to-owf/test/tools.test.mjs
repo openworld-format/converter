@@ -1,0 +1,201 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import YAML from "yaml";
+import { readWorld } from "openworld-core";
+import { build } from "../scripts/lib/build.mjs";
+import { cellList, parseCells } from "../scripts/lib/cells.mjs";
+import { loadPicture, savePng } from "../scripts/lib/picture.mjs";
+
+const CLI = fileURLToPath(new URL("../scripts/owf.mjs", import.meta.url));
+const WORLD = { format: "openworld", version: "0.13", world: { title: "Test", grid: { size: 5, unit: "ft" } } };
+const room = (id, more = {}) => ({ id, type: "location", name: id, parent: "keep", ...more });
+const KEEP = { id: "keep", type: "location", name: "Keep", access: "passages" };
+
+/** a draft folder from { "file.yaml": data } */
+function draft(files, world = WORLD) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "owf-draft-"));
+  for (const [f, data] of Object.entries({ "world.yaml": world, ...files })) {
+    fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+    fs.writeFileSync(path.join(dir, f), YAML.stringify(data));
+  }
+  return dir;
+}
+const two = (map, more = {}) => draft({ "keep.yaml": KEEP, "a.yaml": room("hall"), "b.yaml": room("cell"), ...more, "maps/keep.yaml": { of: "keep", rooms: { hall: "1,1-3,3", cell: "4,1-5,3" }, ...map } });
+const get = (r, id) => r.world.objects.find((o) => o.id === id);
+
+test("cells", () => {
+  assert.deepEqual(parseCells("4,7 right"), { cells: [[4, 7]], side: "right" });
+  assert.equal(parseCells("5,9-4,7").cells.length, 6);
+  assert.throws(() => parseCells("4-7"), /is not a cell/);
+  assert.equal(cellList(YAML.parse("[5,0-29,0, 5,1-5,10, 7,7]")).length, 25 + 10 + 1);
+});
+
+test("rooms from rectangles, a door in the middle of the wall they share", () => {
+  const r = build(two({ doors: [{ id: "d", a: "hall", b: "cell", nature: "door" }] }));
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(get(r, "hall").origin, { x: 1, y: 1 });
+  assert.equal(get(r, "hall").shape, "...\n..A\n...\n");
+  assert.equal(get(r, "cell").shape, "..\nA.\n..\n");
+  const core = readWorld(r.world);
+  assert.equal(core.direction(core.get("d"), "a"), "e");
+});
+
+test("rooms from a drawing in letters, an opening along the whole wall", () => {
+  const dir = two({ rooms: undefined, plan: "HHHCC\nHHHCC\nHHH", letters: { H: "hall", C: "cell" }, doors: [{ id: "o", a: "hall", b: "cell", nature: "opening" }] });
+  const r = build(dir);
+  assert.deepEqual(r.errors, []);
+  assert.equal(get(r, "hall").shape, "..A\n..A\n...\n");
+});
+
+test("a door at a given cell, and one whose ends are apart", () => {
+  const r = build(two({
+    rooms: { hall: "1,1-3,3", cell: ["4,1-5,3"], far: "9,1-9,2" },
+    doors: [{ id: "d", a: "cell", b: "hall", nature: "door", at: "3,3 right" }, { id: "t", a: "cell", b: "far", nature: "tunnel", at: ["5,1 right", "9,1 left"] }],
+  }, { "f.yaml": room("far") }));
+  assert.deepEqual(r.errors, []);
+  assert.equal(get(r, "cell").shape, ".B\n..\nA.\n");
+  // the corner of a room one cell wide faces two ways: the direction is written
+  assert.equal(get(r, "t").side_b.direction, "w");
+});
+
+test("north to the right: directions are true, sides are as drawn", () => {
+  const r = build(two({ rooms: { hall: "0,0", cell: "1,0" }, doors: [{ id: "d", a: "hall", b: "cell", nature: "door" }, { id: "out", a: "hall", b: "yard", nature: "door", at: "0,0 up" }] }, {
+    "keep.yaml": { ...KEEP, parent: "land", orientation: { up: "w" } }, "land.yaml": { id: "land", type: "location", name: "Land" },
+    "yard.yaml": { id: "yard", type: "location", name: "Yard", parent: "land" },
+  }));
+  const core = readWorld(r.world);
+  assert.equal(core.direction(core.get("d"), "a"), "n");
+  assert.equal(get(r, "out").side_a.direction, "w");
+  // its other end is on no map: seen from there, it is the other way round
+  assert.equal(get(r, "out").side_b.direction, "e");
+  assert.deepEqual(r.errors, []);
+});
+
+test("two doors on one cell of a corridor: one is drawn, both are kept", () => {
+  const r = build(two({
+    rooms: { hall: "0,0-1,1", cell: "2,0-2,1", far: "3,0-4,1" },
+    doors: [{ id: "d", a: "hall", b: "cell", nature: "door", at: "2,0 left" }, { id: "e", a: "cell", b: "far", nature: "door", at: "2,0 right" }],
+  }, { "f.yaml": room("far") }));
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.notes.length, 1);
+  assert.equal(get(r, "e").side_a.direction, "e");
+});
+
+test("levels, stairs marked on both, a thing and water on the plan", () => {
+  const r = build(draft({
+    "keep.yaml": { ...KEEP, levels: [{ key: "low", name: "Low" }, { key: "high", name: "High" }] },
+    "a.yaml": room("hall", { contents: [{ id: "altar", type: "fixture", name: "Altar" }] }), "b.yaml": room("loft"),
+    "s.yaml": { id: "s", type: "passage", nature: "stairs", a: "hall", b: "loft", side_a: { direction: "up" }, side_b: { direction: "down" } },
+    "maps/low.yaml": { of: "keep", level: "low", rooms: { hall: "0,0-2,2" }, marks: [{ id: "s", at: "0,0" }, { id: "altar", at: "1,1" }], ground: [{ kind: "shallow-water", cells: ["2,0-2,2"] }] },
+    "maps/high.yaml": { of: "keep", level: "high", rooms: { loft: "0,0-1,1" }, marks: [{ id: "s", at: "0,0" }] },
+  }));
+  assert.deepEqual(r.errors, []);
+  assert.equal(get(r, "hall").shape, "A.~\n.a~\n..~\n");
+  assert.deepEqual(get(r, "hall").terrain, { "~": "shallow-water" });
+  assert.equal(get(r, "loft").level, "high");
+});
+
+test("a hex map with a village on two of its cells", () => {
+  const r = build(draft({
+    "keep.yaml": { id: "keep", type: "location", name: "Vale", bounded: false },
+    "a.yaml": room("wood", { ground: "forest" }), "b.yaml": room("town", { site: "village" }), "c.yaml": room("moor"),
+    "maps/vale.yaml": { of: "keep", hex: true, rooms: { wood: ["0,0-1,1"], town: ["2,1", "2,2"], moor: "0,2-1,2" } },
+  }));
+  assert.deepEqual(r.errors, []);
+  assert.equal(get(r, "wood").shape, "..\n>..\n");
+  assert.equal(get(r, "moor").shape, "..\n>\n");
+  assert.equal(get(r, "town").footprint, ">.\n.\n");
+  assert.ok(readWorld(r.world).neighbours("wood").some((n) => n.id === "moor"));
+});
+
+test("the village square itself, drawn with the houses on it", () => {
+  const r = build(two({ rooms: { keep: "0,0-6,4", hall: "1,1-3,3" }, doors: [{ id: "d", a: "hall", b: "keep", nature: "door", at: "2,3 down" }] }, { "keep.yaml": { ...KEEP, access: "open" } }));
+  assert.deepEqual(r.errors, []);
+  assert.equal(get(r, "keep").origin, undefined);
+  assert.equal(get(r, "keep").shape.split("\n").length, 6);
+});
+
+test("mistakes are named where they are", () => {
+  const say = (map, more) => build(two(map, more)).errors.join("\n");
+  assert.match(say({ rooms: { hall: "1,1-3,3", cell: "3,1-5,3" } }), /maps\/keep.yaml: cell 3,1 is in both hall and cell/);
+  assert.match(say({ rooms: { hall: "1,1", ghost: "2,1" } }), /no location "ghost"/);
+  assert.match(say({ doors: [{ id: "d", a: "hall", b: "cell", at: "1,1 up" }] }), /cell 1,0 is in no place/);
+  assert.match(say({ doors: [{ id: "d", a: "hall", b: "cell", at: "3,1 east" }] }), /up, right, down, left/);
+  assert.match(say({ rooms: { hall: "1,1", cell: "5,5" }, doors: [{ id: "d", a: "hall", b: "cell" }] }), /share no wall/);
+  // one room misread: that alone is reported, with the likely cause
+  assert.match(say({ rooms: { hall: [1, "1-3", 3, 7] }, doors: [{ id: "d", a: "hall", b: "cell" }] }), /^maps\/keep.yaml: rooms, hall: "1, 1-3, 3, 7" is not a list of cells.*$/);
+  assert.match(say({ room: {} }), /"room" is not a key/);
+  assert.match(say({ level: "x" }), /"x" is not a key of the levels/);
+  assert.match(say({ marks: [{ id: "altar", at: "1,1" }] }, { "b.yaml": room("cell", { contents: [{ id: "altar", type: "fixture" }] }) }), /cell 1,1 is in hall, but altar is in cell/);
+});
+
+test("a place in pieces and a place on no map are noted; guesses are listed", () => {
+  const r = build(two({ rooms: { hall: ["1,1", "3,3"] } }, { "b.yaml": room("cell", { ext: { converter: { source: "p. 4", check: "its size is a guess" } } }) }));
+  assert.ok(r.notes.some((n) => n.includes("2 pieces")));
+  assert.ok(r.notes.some((n) => n.includes("on no map") && n.includes("cell")));
+  assert.deepEqual(r.checks, [{ id: "cell", name: "cell", source: "p. 4", check: "its size is a guess" }]);
+});
+
+test("the command line: build, draw alone and over a picture, ruler", () => {
+  const dir = two({ picture: { file: "map.png", cell: 20, left: 10, top: 10 }, doors: [{ id: "d", a: "hall", b: "cell", nature: "door" }] });
+  const pic = path.join(dir, "maps", "map.png"), owf = path.join(dir, "w.owf");
+  savePng('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120"><rect x="30" y="30" width="60" height="60" fill="#ccc"/></svg>', pic, 200);
+  const run = (...a) => execFileSync(process.execPath, [CLI, ...a], { encoding: "utf8" });
+  assert.match(run("build", dir, "--out", owf), /2 locations have a floor plan/);
+  for (const args of [["draw", owf, "--out", path.join(dir, "o1")], ["draw", owf, "--draft", dir, "--out", path.join(dir, "o2")]]) assert.ok(loadPicture(run(...args).trim()).w > 100);
+  for (const more of [[], ["--cell", "20", "--left", "10", "--top", "10"], ["--cell", "20", "--hex", "--crop", "0,0,4,4"]]) assert.ok(loadPicture(run("ruler", pic, "--out", path.join(dir, "r.png"), ...more).trim()).w > 100);
+});
+
+test("the command line: a draft with errors is not written", () => {
+  const dir = two({ rooms: { ghost: "1,1" } });
+  const r = spawnSync(process.execPath, [CLI, "build", dir, "--out", path.join(dir, "w.owf")], { encoding: "utf8" });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /Not written/);
+  assert.ok(!fs.existsSync(path.join(dir, "w.owf")));
+});
+
+test("a thing gives way to a door, and is named", () => {
+  const r = build(two({ doors: [{ id: "d", a: "hall", b: "cell", nature: "door" }], marks: [{ id: "altar", at: "3,2" }] }, { "a.yaml": room("hall", { contents: [{ id: "altar", type: "fixture" }] }) }));
+  assert.deepEqual(r.errors, []);
+  assert.equal(get(r, "hall").shape, "...\n..A\n...\n");
+  assert.match(r.notes.join(), /altar is not drawn/);
+});
+
+test("several objects in one file, and errors that name the file", () => {
+  const dir = two({});
+  fs.writeFileSync(path.join(dir, "a.yaml"), ["id: hall\ntype: location\nname: Hall\nparent: keep", "id: road\ntype: passage\nparent: keep\na: hall\nb: cell",
+    'id: omens\ntype: encounter-table\nparent: hall\nname: Omens\ndie: d6\nentries: [{ range: one, text: A howl }, { range: "2", text: Rain }]'].join("\n---\n"));
+  const errors = build(dir).errors.join("\n");
+  assert.match(errors, /a\.yaml: passage road has a parent/);
+  assert.match(errors, /a\.yaml: omens\.entries\.0\.range/);
+  assert.doesNotMatch(errors, /entries\.1/);
+  assert.doesNotMatch(errors, /unknown attribute "(id|type|name|entries)"/);
+});
+
+test("a thing gives way to an opening too, and an opening cannot go down", () => {
+  const more = { "a.yaml": room("hall", { contents: [{ id: "pit", type: "trap" }] }) };
+  const r = build(two({ doors: [{ id: "o", a: "hall", b: "cell", nature: "opening", at: "3,2 right" }], marks: [{ id: "pit", at: "3,2" }] }, more));
+  assert.deepEqual(get(r, "hall").legend, { A: "o" });
+  assert.deepEqual([r.errors, r.warnings, r.notes.length], [[], [], 1]);
+  assert.match(build(two({ doors: [{ id: "o", a: "hall", b: "cell", nature: "opening", side_a: { direction: "down" } }] })).errors.join(), /make its nature "shaft"/);
+});
+
+test("the example map of the guide builds", () => {
+  const guide = fs.readFileSync(fileURLToPath(new URL("../references/maps.md", import.meta.url)), "utf8");
+  const map = YAML.parse(/```yaml\n([\s\S]*?)```/.exec(guide)[1]);
+  delete map.picture;
+  const r = build(draft({
+    "cave.yaml": { id: "cave", type: "location", name: "Cave", parent: "hillside", access: "passages", levels: [{ key: "cellar", name: "Cellar" }] },
+    "out.yaml": { id: "hillside", type: "location", name: "Hillside" },
+    "a.yaml": { ...room("guard-room"), parent: "cave" }, "b.yaml": { ...room("long-corridor"), parent: "cave" },
+    "c.yaml": { ...room("fountain-hall", { contents: [{ id: "fountain", type: "fixture", name: "Fountain" }] }), parent: "cave" },
+    "s.yaml": { id: "cellar-stairs", type: "passage", nature: "stairs", a: "long-corridor", b: "hillside", side_a: { direction: "down" }, side_b: { direction: "up" } },
+    "maps/cave.yaml": map,
+  }));
+  assert.deepEqual(r.errors, []);
+});

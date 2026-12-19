@@ -1,0 +1,17 @@
+{
+  "name": "convert-to-owf",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The tools of the convert-to-owf skill: a ruler over a source map, the map cutter, and pictures to check the result.",
+  "license": "MIT",
+  "type": "module",
+  "bin": { "owf": "scripts/owf.mjs" },
+  "scripts": { "test": "node --test test/*.test.mjs" },
+  "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "openworld-core": "^0.7.0",
+    "openworld-validator": "^0.7.0",
+    "yaml": "^2.9.1"
+  },
+  "engines": { "node": ">=20.10" }
+}

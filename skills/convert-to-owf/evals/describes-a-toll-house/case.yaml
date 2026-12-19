@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: describes-a-toll-house
+expected_outcome: |
+  One .owf file that builds without errors, with a floor plan for every floor, stairs that line up, and everything the description states. The message says what was invented.

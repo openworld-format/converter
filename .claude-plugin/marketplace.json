@@ -1,0 +1,12 @@
+{
+  "name": "openworld-format",
+  "owner": { "name": "OpenWorld Format" },
+  "description": "Tools for the OpenWorld Format",
+  "plugins": [
+    {
+      "name": "openworld-converter",
+      "source": "./",
+      "description": "Turns PDFs, maps, sketches and descriptions into OpenWorld Format (OWF) worlds."
+    }
+  ]
+}
