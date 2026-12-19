@@ -1,0 +1,204 @@
+# OWF objects
+
+What a draft's YAML files may hold (OWF 0.13). The full specification:
+https://github.com/openworld-format/spec/blob/main/SPEC.md
+
+Contents: files · every object · locations · passages · contents · checks · templates · sources and
+guesses
+
+## Files
+
+- `world.yaml`, once, at the root of the draft:
+
+```yaml
+format: openworld
+version: "0.13"
+world:
+  title: The Cave of the Unknown
+  system: dnd5e              # or another name; leave out if none
+  description: What it is, in a sentence or two. Name the source and its author.
+  grid: { size: 10, unit: ft }
+```
+
+- Every other `.yaml` file holds objects: one, or several separated by lines of `---`. One file per
+  area is quick to write and easy to read.
+- Locations, passages and templates are written at the top of a file. Everything else goes in the
+  `contents` of what it is in, with no `parent` key. Doors can be written in the map files instead
+  (`maps.md`).
+- Locations have a `parent`; passages and templates never do. Exactly one location has none: the
+  root.
+- Quote strings YAML would misread: `"yes"`, `"10"`, and anything starting with `>`, `*`, `&`, `!`
+  or containing `: `. Long text goes in a block: `description: |-`.
+
+## Every object
+
+`id` (lowercase, hyphens, unique), `type`, `name`, `parent`, `description` (what the players
+perceive, Markdown), `notes` (DM only), `tags`, `visibility` (`visible`, `hidden`, `dm-only`),
+`discovery` (a check: how a hidden thing is found), `presence` ("only at night"), `where` (its spot
+in the room), `ext`.
+
+Read-aloud text is a callout:
+
+```yaml
+description: |-
+  > [!read]
+  > Cold air pours from the shaft.
+
+  The shaft is 40 feet deep.
+```
+
+## Locations
+
+```yaml
+id: cu-guard-room
+type: location
+name: 12. Guard Room
+parent: cave                 # the location it is in
+```
+
+| Attribute | |
+| --- | --- |
+| `access` | `passages` for a building or dungeon, whose rooms are entered by doors; `open` (default) for a region, a town, a square |
+| `entry` | for a `passages` location: the room a party arrives in |
+| `levels` | floors stacked on one grid, bottom first: `[{ key: cellar, name: Cellar }, …]` |
+| `bounded` | `false` for open ground or a natural cave; inherited |
+| `ground` | `grassland`, `farmland`, `heath`, `scrub`, `forest`, `hills`, `mountains`, `marsh`, `desert`, `snow`, `water`, `paved`, `difficult`, `shallow-water`, `deep-water`, `impassable` |
+| `site` | an icon on its parent's map: `village`, `town`, `city`, `castle`, `tower`, `temple`, `ruin`, `cave`, `mine`, `camp`, `farm`, `port` |
+| `group` | `true` for a named whole made of parts (a forest over many hexes) |
+| `conditions` | list: `[darkness, "ankle-deep water"]` |
+| `grid`, `orientation` | `{ size: 5, unit: ft }`, `{ up: n }`; inherited. All rooms of one map share their parent's |
+
+Do not write `shape`, `origin`, `legend`, `terrain`, `footprint` or `level`: `build` does, from the maps.
+
+**A single building or dungeon still needs an outside**, for its front door to lead to. Make the root
+an open location with the building in it:
+
+```yaml
+{ id: st-orla, type: location, name: St Orla's }                                   # the root: outside
+---
+{ id: chapel-building, type: location, name: The chapel, parent: st-orla, access: passages, entry: nave }
+```
+
+The front door then joins `nave` and `st-orla`.
+
+In a `passages` location every room must be reachable by some passage. Number keyed rooms as the
+source does, in the name.
+
+## Passages
+
+```yaml
+id: cellar-stairs
+type: passage
+nature: stairs
+a: kitchen
+b: cellar
+side_a: { direction: down }
+side_b: { direction: up }
+```
+
+`nature`; `description`; `flow` (`both`, `a-to-b`, `b-to-a`); `closure` (`open`, `closed`,
+`locked`, `barred`; a door starts closed); `lock` (a check); `key` (ids of the loot that opens it);
+`length` ("half a mile"); `side_a`, `side_b`, each with `direction`, `label`, `description`,
+`visibility: hidden`, `discovery`, `revealed_by`.
+
+- `direction` is needed for `up`, `down`, `in`, `out`, and for a place with no map (`n`, `ne`, …).
+  On a map it is worked out; leave it out.
+- A secret door is hidden on the side it is secret from. Often the other side is plain.
+- `revealed_by` is `other-side`, or the id of one `event` that shows it (not a lever or a clue: make
+  pulling the lever an event).
+- A guard or a trap on a door is in the passage's `contents`.
+
+## Contents
+
+```yaml
+contents:
+  - id: cu-goblins
+    type: mob                          # one creature or a band; unnamed
+    name: Goblin sentries
+    creatures: [{ name: Goblin, count: 3 }]
+    behavior: One runs to warn room 14.
+    ext: { bfrpg: { stats: "AC 14, HD 1-1, #At 1", hp: [3, 4, 2] } }
+    contents:
+      - { id: cu-goblin-purse, type: loot, coins: { sp: 14 } }
+  - id: cu-chest
+    type: fixture                      # used, not taken: chest, altar, statue, lever
+    name: Iron chest
+    interactions: Locked. It opens with the key in room 9.
+    contents:
+      - id: cu-chest-trap
+        type: trap
+        trigger: opening the lid
+        effect: A needle; poison.
+        detect: { skill: Investigation, dc: 14 }
+        save: "save vs. poison"        # in 5e: { skill: Constitution, dc: 13 }
+        resets: false
+      - id: cu-chest-loot
+        type: loot
+        coins: { gp: 120 }
+        items: [{ name: Pearl, value: 50 gp, quantity: 2 }]
+```
+
+| Type | Its own attributes | Where it may be |
+| --- | --- | --- |
+| `mob` | `creatures` (required: `name`, `count`, `ext`), `behavior` | location, passage, npc, fixture, loot, event |
+| `npc` | one named person: `role`, `goals`, `personality`, `attitude` (`friendly`, `neutral`, `hostile`), `catalog` | location, passage |
+| `loot` | `items` (`name`, `quantity`, `value`, `rarity`, `notes`), `coins` (`pp`, `gp`, `ep`, `sp`, `cp`), `container` | as mob, or in a mob |
+| `trap` | `trigger`, `detect`, `disarm`, `save`, `effect`, `armed`, `resets` | as mob |
+| `fixture` | `interactions` | as mob |
+| `clue` | `content` (required), `targets` (ids it points to) | as mob, or in a mob or document |
+| `document` | a thing to hand over: `form`, `text` | as mob, or in a mob |
+| `event` | `trigger` (required), `effect`, `repeat` (`once`, `each`); what it brings is in its `contents` | as mob |
+| `encounter-table` | `die` ("d6"), `when`, `entries` (`range: 1` or `"2-3"`, `text`, `mob`); or `mode: sequence` without die and ranges | as mob |
+| `service` | `offers` (`name`, `price`), `hours` | as mob |
+
+Being inside something means being in its `contents`: the key in the guard's pocket is loot in the
+mob. Statistics, hit points and damage go in `ext`, under the name of the game system, in the
+source's own terms. A count that is rolled ("2d4 rats") takes the average as `count`, with the dice
+in `notes`.
+
+Cases that come up often:
+
+- **A creature in a trap** (the snake in the pit): nothing sits in a trap, so put it in the room,
+  with `where: in the pit`.
+- **Someone who moves about**: put them in the location that holds all the places they go to, with
+  the rest in `presence` and `notes`. Someone who is in one room until something happens is in that
+  room, and an event says what changes.
+- **A scene that depends on the time or on an action** (midnight at the altar, the alarm): an `event`
+  each, with its own read-aloud text, and in its `contents` what it brings.
+- **Six tombs, one of them empty**: one fixture each when they differ or stand apart on the map, else
+  one fixture that says so. Do not choose which one is empty: say so in `check`.
+
+## What the source leaves blank
+
+"Gold", "trap!", "ladder up". Write what is there and no more: a loot with `items: [{ name: Gold }]`
+and no amount, a trap with its name alone. A way that leads to somewhere undrawn needs a place to
+lead to: make a location with only a name. Each gets a `check` saying what is left to decide.
+
+## Checks
+
+`discovery`, `lock`, `detect`, `disarm`, `save`: either `{ skill: Perception, dc: 15 }` or, for a
+system without skills and difficulties, a sentence: `"1 in 6, elves 2 in 6"`. Use the source's own
+rule; never convert one system to another unasked.
+
+## Templates
+
+For wandering monsters used by a table: an object with `template: true` and no `parent`, in its own
+file; an entry's `mob` names it. An instance in a room has `from: <template id>` and its own id.
+
+## Sources and guesses
+
+`source` goes on every location that comes from a document, and `check` on anything you had to guess or
+that the person still has to decide:
+
+```yaml
+ext:
+  converter:
+    source: "p. 67"
+    check: "The map shows no door to this room; I put one in the north wall."
+```
+
+`build` lists every `check`, which becomes the report. Start those left for
+the person with "To decide:". Use it when a reader comparing with the source might disagree: an
+unreadable word, a door in an uncertain place, a text and map that disagree. Not for every rounding
+of a cave wall, nor for invention the person asked for, except where it could spoil the game: a fight
+that may be too hard, an edition of the rules you had to choose.

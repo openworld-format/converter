@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: reads-a-sketch
+expected_outcome: |
+  One .owf file that builds without errors and shows the sketch as drawn: six spaces, their doors, the secret way behind the altar, and nothing invented. The message lists what the sketch leaves open.
+context:
+  scaffold_script: place-files.sh
