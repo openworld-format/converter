@@ -38,11 +38,11 @@ In YAML, quote every cell inside `{ }` or `[ ]`: the comma would split it.
   cells nobody has. When a map draws walls a whole cell thick, give a doorway's cell to one of the
   two rooms, so that they touch.
 - Round rooms, diagonals and cave walls become steps: a cell belongs to the room when at least half
-  of it does. For an octagon whose corners cut cells in two, leave the corner cells out when the
-  room is 5 cells wide or more; on a smaller one keep them, or it stops looking like a room.
+  of it does. A round or eight-sided room 5 cells wide or more loses its corner cells; a smaller
+  one stays a square, or it turns into a cross, and its description says it is round.
 - **One thing per cell.** A cell of a room's plan holds one passage or one object. When two want
   the same cell, passages come before objects, and `build` notes the one left out. Mark an object on
-  the next cell. A passage left out is still listed as an exit, but the wall looks closed on the
+  the next cell (the altar one row in front of the secret door behind it). A passage left out is still listed as an exit, but the wall looks closed on the
   plan of that room: move one of the two with `at`, or make a short corridor part of the room it
   serves. Where the map leaves no choice (a one-cell prison with two doors), leave it.
 
