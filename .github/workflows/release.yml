@@ -75,10 +75,10 @@ jobs:
             echo "openworld-converter@$VERSION is already on npm: not publishing it again."
           elif [ -n "$FIRST_TOKEN" ]; then
             echo "Publishing with the token NPM_TOKEN (first publication only), with provenance."
-            NODE_AUTH_TOKEN="$FIRST_TOKEN" npm publish --access public --provenance
+            NODE_AUTH_TOKEN="$FIRST_TOKEN" npm publish --access public --provenance --ignore-scripts
           else
             echo "Publishing with trusted publishing, with provenance."
-            npm publish --access public --provenance
+            npm publish --access public --provenance --ignore-scripts
           fi
 
       - name: Create the GitHub release

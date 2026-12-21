@@ -61,6 +61,8 @@ before a command you have not allowed):
 - `npx --yes --ignore-scripts openworld-converter@0.1.0 <ruler|build|draw> …`: the tools. `--yes` lets
   npx install the package without a question; `--ignore-scripts` means no install script of any package
   runs.
+- Started by the tools themselves, on Linux only and only when Node has no `process.report`: `which
+  ldd`, once, by the renderer's loader (see below).
 - `pdftotext` and `pdftoppm -r 150 -png`, on a PDF you gave it (only if installed).
 - `sips -s format png`, to convert a HEIC photo, on macOS (only when you give it one).
 - Creating the draft folder and writing the files of the draft in it (`world.yaml`, one YAML file per
@@ -70,15 +72,19 @@ before a command you have not allowed):
 `build` reads the draft folder, checks the world with `openworld-validator` and writes the `.owf` file.
 `draw` reads the `.owf` file, and with `--draft` the pictures its map files name, and writes PNGs. They
 write only `.owf` and `.png` files, only inside the folder they are run in (a path outside it, or a
-link leading out, is refused). Their own code (`scripts/`) opens no network connection, runs no other
-program and reads no environment variable; `draw` and `ruler` ask the system for its installed fonts to write the numbers.
+link leading out, is refused). Their own code (`scripts/`), and that of `openworld-core`, `openworld-validator` and `yaml`, opens no
+network connection, runs no other program and reads no environment variable. One exception, in the
+loader of `@resvg/resvg-js` (the picture renderer): on Linux, when Node has no `process.report`, it runs
+`which ldd` once, to tell musl from glibc, and reads that file. `draw` and `ruler` ask the system for its
+installed fonts to write the numbers.
 
 **What is downloaded**, from `registry.npmjs.org`, by npx, the first time (afterwards from npm's cache,
 normally `~/.npm/_cacache`): the package `openworld-converter@0.1.0`, and what it depends on, at the
 versions fixed in its `npm-shrinkwrap.json`: `openworld-core`, `openworld-validator` (which brings its own
 copy of `openworld-core` and `ajv`, `fast-deep-equal`, `fast-uri`, `json-schema-traverse`,
-`require-from-string`), `yaml`, and `@resvg/resvg-js` with the one prebuilt renderer for your
-system (`@resvg/resvg-js-<platform>`). npm sends the requests it always sends to its registry
+`require-from-string`), `yaml`, and `@resvg/resvg-js`, and with it the one native renderer for your
+system and processor (`@resvg/resvg-js-<platform>`, for example `darwin-arm64` or `linux-x64-gnu`),
+which npm picks and fetches by itself. npm sends the requests it always sends to its registry
 (package names and versions, your IP address, npm's user agent); nothing of yours is in them.
 Nothing else is downloaded: the validator's schemas are inside the package.
 

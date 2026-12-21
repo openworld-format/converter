@@ -215,6 +215,15 @@ test("nothing is written outside the folder the command runs in", () => {
   assert.deepEqual(fs.readdirSync(away), []);
 });
 
+test("a link inside the folder that points outside makes no folder outside", () => {
+  const dir = fs.realpathSync(two({}, {})), away = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "owf-away-")));
+  fs.symlinkSync(away, path.join(dir, "link"));
+  fs.symlinkSync(path.join(away, "nowhere"), path.join(dir, "dangling"));
+  const run = (out) => spawnSync(process.execPath, [CLI, "build", dir, "--out", out], { encoding: "utf8", cwd: dir });
+  for (const out of ["link/new/deeper/w.owf", "dangling/w.owf", "dangling/a/w.owf"]) assert.equal(run(out).status, 1, out);
+  assert.deepEqual(fs.readdirSync(away), []);
+});
+
 test("the travel example of the guide is read, and travel reaches the world as written", () => {
   const guide = fs.readFileSync(fileURLToPath(new URL("../references/objects.md", import.meta.url)), "utf8");
   const block = /```yaml\n( +id: road-encounters[\s\S]*?)\n +```/.exec(guide)[1];
@@ -253,10 +262,16 @@ test("the skill calls the package at its own exact version, and the plugin has t
   assert.equal(pkg.name, "openworld-converter");
   assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
   assert.equal(plugin.version, pkg.version);
-  const calls = fs.readFileSync(HERE("SKILL.md"), "utf8").match(/openworld-converter@\S+/g) ?? [];
-  assert.ok(calls.length > 0, "SKILL.md names the package it runs");
-  for (const c of calls) assert.equal(c, `openworld-converter@${pkg.version}`);
-  assert.ok(/^## Setup/m.test(fs.readFileSync(HERE("SKILL.md"), "utf8")));
+  const call = `npx --yes --ignore-scripts openworld-converter@${pkg.version}`;
+  for (const f of ["SKILL.md", ...fs.readdirSync(HERE("references")).map((r) => `references/${r}`)]) {
+    const text = fs.readFileSync(HERE(f), "utf8");
+    for (const c of text.match(/openworld-converter@\S+/g) ?? []) assert.equal(c, `openworld-converter@${pkg.version}`, f);
+    // every command of a code block is the whole call
+    for (const line of text.match(/^(?:npx|owf|node)\b.*$/gm) ?? []) assert.ok(line.startsWith(`${call} `) || line === call, `${f}: ${line}`);
+  }
+  const skill = fs.readFileSync(HERE("SKILL.md"), "utf8");
+  assert.ok(skill.includes(call), "SKILL.md gives the whole call");
+  assert.ok(fs.readFileSync(HERE("README.md"), "utf8").includes(`\`${call} <ruler|build|draw>`), "the README names that call");
 });
 
 test("the package ships its tools, README and licence, and its first changelog entry is its version", () => {
