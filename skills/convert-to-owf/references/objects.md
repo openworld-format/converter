@@ -220,6 +220,7 @@ parent: hollowmere
 light: dark
 ```
 
+- `light`, like `travel`, needs `version: "0.15"` in `world.yaml`: older versions ignore it.
 - Only from what the source says or plainly implies: "unlit unless noted" is `dark` on the dungeon;
   an open region or village by day is `daylight`; a glowing fungus grotto is `dim`. A dungeon whose
   text never mentions light stays without `light`, with a `check` on its root saying so. A world with
