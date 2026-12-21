@@ -1,6 +1,6 @@
 # OWF objects
 
-What a draft's YAML files may hold (OWF 0.13). The full specification:
+What a draft's YAML files may hold (OWF 0.15). The full specification:
 https://github.com/openworld-format/spec/blob/main/SPEC.md
 
 Contents: files · every object · locations · passages · contents · checks · templates · sources and
@@ -12,7 +12,7 @@ guesses
 
 ```yaml
 format: openworld
-version: "0.13"
+version: "0.15"
 world:
   title: The Cave of the Unknown
   system: dnd5e              # or another name; leave out if none
