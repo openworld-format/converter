@@ -244,3 +244,26 @@ test("the light examples of the guide are read, and light reaches the world as w
   assert.deepEqual(get(r, "guard-brazier").light, { source: "brazier" });
   assert.deepEqual(r.errors, []);
 });
+
+const HERE = (file) => fileURLToPath(new URL(`../${file}`, import.meta.url));
+
+test("the skill calls the package at its own exact version, and the plugin has the same one", () => {
+  const pkg = JSON.parse(fs.readFileSync(HERE("package.json"), "utf8"));
+  const plugin = JSON.parse(fs.readFileSync(HERE("../../.claude-plugin/plugin.json"), "utf8"));
+  assert.equal(pkg.name, "openworld-converter");
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
+  assert.equal(plugin.version, pkg.version);
+  const calls = fs.readFileSync(HERE("SKILL.md"), "utf8").match(/openworld-converter@\S+/g) ?? [];
+  assert.ok(calls.length > 0, "SKILL.md names the package it runs");
+  for (const c of calls) assert.equal(c, `openworld-converter@${pkg.version}`);
+  assert.ok(/^## Setup/m.test(fs.readFileSync(HERE("SKILL.md"), "utf8")));
+});
+
+test("the package ships its tools, README and licence, and its first changelog entry is its version", () => {
+  const pkg = JSON.parse(fs.readFileSync(HERE("package.json"), "utf8"));
+  assert.equal(pkg.private, undefined);
+  for (const f of ["scripts/owf.mjs", "README.md", "LICENSE", "CHANGELOG.md"]) assert.ok(fs.existsSync(HERE(f)), f);
+  assert.equal(fs.readFileSync(HERE("LICENSE"), "utf8"), fs.readFileSync(HERE("../../LICENSE"), "utf8"));
+  assert.equal(/^## (\d+\.\d+\.\d+)/m.exec(fs.readFileSync(HERE("CHANGELOG.md"), "utf8"))?.[1], pkg.version);
+  for (const bin of Object.values(pkg.bin)) assert.ok(fs.existsSync(HERE(bin)), bin);
+});

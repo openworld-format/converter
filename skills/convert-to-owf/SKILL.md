@@ -17,11 +17,16 @@ conversions go wrong. Say which cells each room covers, and `build` cuts the sha
 
 ## Setup
 
-The tools need Node 20 or later. `SKILL` below is this skill's folder. Once per machine:
+The tools are the npm package `openworld-converter`, used at exactly one version, 0.1.0. They need
+Node 20 or later. In this skill, `owf` stands for
 
-```bash
-cd "$SKILL" && [ -d node_modules ] || npm install --omit=dev
 ```
+npx --yes --ignore-scripts openworld-converter@0.1.0
+```
+
+Write it out in full each time (the shell keeps nothing between commands), and never change the
+version: it is the one these instructions were written for. The first call downloads the package and
+its three dependencies into npm's cache; later ones use the cache.
 
 Work in a new folder next to where the result should go (`<name>-draft/`), never inside the skill. Run the
 tools from the folder that holds it: they write only inside the folder they are run in.
@@ -95,8 +100,8 @@ subagent if you have them, with the list of ids, `references/objects.md`, and it
 ### 5. Build, look, repair
 
 ```bash
-node "$SKILL/scripts/owf.mjs" build <draft> --out <name>.owf
-node "$SKILL/scripts/owf.mjs" draw <name>.owf --draft <draft> --out <draft>/drawn
+owf build <draft> --out <name>.owf
+owf draw <name>.owf --draft <draft> --out <draft>/drawn
 ```
 
 `build` names each error with its file; correct the draft and build again until it writes the file.
