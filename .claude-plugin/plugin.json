@@ -2,8 +2,13 @@
   "name": "openworld-converter",
   "version": "0.1.0",
   "description": "Turns PDFs, maps, sketches and descriptions into OpenWorld Format (OWF) worlds.",
-  "author": { "name": "OpenWorld Format" },
+  "author": {
+    "name": "OpenWorld Format"
+  },
   "homepage": "https://openworld.observer",
   "repository": "https://github.com/openworld-format/converter",
-  "license": "MIT"
+  "license": "MIT",
+  "icon": "./.claude-plugin/icon.png",
+  "documentationUrl": "https://github.com/openworld-format/converter/blob/main/skills/convert-to-owf/README.md",
+  "supportUrl": "https://github.com/openworld-format/converter/issues"
 }
