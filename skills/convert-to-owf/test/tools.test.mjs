@@ -214,3 +214,14 @@ test("nothing is written outside the folder the command runs in", () => {
   for (const out of ["../w.owf", path.join(away, "w.owf"), "link/w.owf", "link.owf", "w.yaml"]) assert.equal(run(out).status, 1, out);
   assert.deepEqual(fs.readdirSync(away), []);
 });
+
+test("the travel example of the guide is read, and travel reaches the world as written", () => {
+  const guide = fs.readFileSync(fileURLToPath(new URL("../references/objects.md", import.meta.url)), "utf8");
+  const block = /```yaml\n( +id: road-encounters[\s\S]*?)\n +```/.exec(guide)[1];
+  const table = YAML.parse(block.replace(/^ {2}/gm, ""));
+  assert.deepEqual(table.travel, { hours: 4, chance: "1 in 6" });
+  const r = build(draft({ "keep.yaml": KEEP, "t.yaml": { ...table, parent: "keep" } }));
+  assert.deepEqual(get(r, "road-encounters").travel, { hours: 4, chance: "1 in 6" });
+  // openworld-validator before 0.9 does not know travel (0.15) yet: that is the only thing it may say
+  assert.deepEqual(r.errors.filter((e) => !/unknown attribute "travel"/.test(e)), []);
+});

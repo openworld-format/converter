@@ -148,7 +148,7 @@ contents:
 | `clue` | `content` (required), `targets` (ids it points to) | as mob, or in a mob or document |
 | `document` | a thing to hand over: `form`, `text` | as mob, or in a mob |
 | `event` | `trigger` (required), `effect`, `repeat` (`once`, `each`); what it brings is in its `contents` | as mob |
-| `encounter-table` | `die` ("d6"), `when`, `entries` (`range: 1` or `"2-3"`, `text`, `mob`); or `mode: sequence` without die and ranges | as mob |
+| `encounter-table` | `die` ("d6"), `when`, `travel` (`hours`, `chance`; see below), `entries` (`range: 1` or `"2-3"`, `text`, `mob`); or `mode: sequence` without die and ranges | as mob |
 | `service` | `offers` (`name`, `price`), `hours` | as mob |
 
 Being inside something means being in its `contents`: the key in the guard's pocket is loot in the
@@ -165,6 +165,38 @@ Cases that come up often:
   room, and an event says what changes.
 - **A scene that depends on the time or on an action** (midnight at the altar, the alarm): an `event`
   each, with its own read-aloud text, and in its `contents` what it brings.
+- **How often wandering monsters are checked while travelling overland** ("check every 4 hours on
+  the road, 1 on a d6"): `travel: { hours: 4, chance: "1 in 6" }` on the encounter table of the road,
+  the wilderness or whatever holds the ground travelled. One roll per `hours` of travel; `chance` is
+  `"<n> in <m>"` with whole numbers, 1 <= n <= m; without `chance` every roll brings an encounter.
+  `travel` needs `version: "0.15"` in `world.yaml`. Rules:
+  - Only overland travel. Frequencies in a dungeon (every 2 turns, every round, every watch) stay in
+    `when`, in the source's words; never convert them.
+  - Other dice become odds: "encounter on 11+ on a d12" is `"2 in 12"`; "1-2 on a d6" is `"2 in 6"`;
+    "1 on a d6" is `"1 in 6"`; "automatic" or "always" has no `chance`.
+  - "Twice a day" is one roll per 4 hours when a day of travel is 8 hours, the length unless the
+    source gives another ("a day of 12 hours of marching": 6). "Once a day" is 8 hours.
+  - What `travel` cannot say stays in `when`: "only by night", "not on the road", "doubled in the
+    marsh". Leave `when` out when `travel` says it all.
+  - If in doubt (a frequency per watch or per day of mixed travel and camping, odds that are not a
+    single die, no length for the day), leave `travel` out, keep the prose in `when`, and say so in
+    `check`.
+  - Two tables with `travel` for one place: only the first counts. Give each kind of ground its own
+    place, or keep one table.
+
+  ```yaml
+  id: road-encounters
+  type: encounter-table
+  parent: old-road
+  name: Encounters on the road
+  die: d6
+  travel: { hours: 4, chance: "1 in 6" }
+  when: Not at night.
+  entries:
+    - { range: 1, text: Bandits }
+    - { range: "2-6", text: A merchant }
+  ```
+
 - **Six tombs, one of them empty**: one fixture each when they differ or stand apart on the map, else
   one fixture that says so. Do not choose which one is empty: say so in `check`.
 
