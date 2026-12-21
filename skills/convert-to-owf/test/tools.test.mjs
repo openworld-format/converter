@@ -12,7 +12,7 @@ import { cellList, parseCells } from "../scripts/lib/cells.mjs";
 import { loadPicture, savePng } from "../scripts/lib/picture.mjs";
 
 const CLI = fileURLToPath(new URL("../scripts/owf.mjs", import.meta.url));
-const WORLD = { format: "openworld", version: "0.13", world: { title: "Test", grid: { size: 5, unit: "ft" } } };
+const WORLD = { format: "openworld", version: "0.15", world: { title: "Test", grid: { size: 5, unit: "ft" } } };
 const room = (id, more = {}) => ({ id, type: "location", name: id, parent: "keep", ...more });
 const KEEP = { id: "keep", type: "location", name: "Keep", access: "passages" };
 
@@ -213,4 +213,34 @@ test("nothing is written outside the folder the command runs in", () => {
   assert.equal(run("ok/w.owf").status, 0);
   for (const out of ["../w.owf", path.join(away, "w.owf"), "link/w.owf", "link.owf", "w.yaml"]) assert.equal(run(out).status, 1, out);
   assert.deepEqual(fs.readdirSync(away), []);
+});
+
+test("the travel example of the guide is read, and travel reaches the world as written", () => {
+  const guide = fs.readFileSync(fileURLToPath(new URL("../references/objects.md", import.meta.url)), "utf8");
+  const block = /```yaml\n( +id: road-encounters[\s\S]*?)\n +```/.exec(guide)[1];
+  const table = YAML.parse(block.replace(/^ {2}/gm, ""));
+  assert.deepEqual(table.travel, { hours: 4, chance: "1 in 6" });
+  const r = build(draft({ "keep.yaml": KEEP, "t.yaml": { ...table, parent: "keep" } }));
+  assert.deepEqual(get(r, "road-encounters").travel, { hours: 4, chance: "1 in 6" });
+  assert.deepEqual(r.errors, []);
+});
+
+test("the light examples of the guide are read, and light reaches the world as written", () => {
+  const guide = fs.readFileSync(fileURLToPath(new URL("../references/objects.md", import.meta.url)), "utf8");
+  const section = guide.slice(guide.indexOf("\n## Light\n"), guide.indexOf("\n## What the source leaves blank"));
+  const blocks = [...section.matchAll(/```yaml\n([\s\S]*?)```/g)].map((m) => m[1]);
+  assert.equal(blocks.length, 2);
+  const [village, cellar] = YAML.parseAllDocuments(blocks[0]).map((d) => d.toJS());
+  const brazier = YAML.parse(blocks[1]);
+  assert.equal(village.light, "daylight");
+  assert.equal(cellar.light, "dark");
+  assert.deepEqual(brazier.light, { source: "brazier" });
+  const r = build(draft({
+    "v.yaml": village, "c.yaml": cellar,
+    "b.yaml": { ...brazier, parent: "hollowmere-cellar" },
+  }));
+  assert.equal(get(r, "hollowmere").light, "daylight");
+  assert.equal(get(r, "hollowmere-cellar").light, "dark");
+  assert.deepEqual(get(r, "guard-brazier").light, { source: "brazier" });
+  assert.deepEqual(r.errors, []);
 });

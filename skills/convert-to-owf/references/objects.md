@@ -1,6 +1,6 @@
 # OWF objects
 
-What a draft's YAML files may hold (OWF 0.13). The full specification:
+What a draft's YAML files may hold (OWF 0.15). The full specification:
 https://github.com/openworld-format/spec/blob/main/SPEC.md
 
 Contents: files · every object · locations · passages · contents · checks · templates · sources and
@@ -12,7 +12,7 @@ guesses
 
 ```yaml
 format: openworld
-version: "0.13"
+version: "0.15"
 world:
   title: The Cave of the Unknown
   system: dnd5e              # or another name; leave out if none
@@ -65,7 +65,8 @@ parent: cave                 # the location it is in
 | `ground` | `grassland`, `farmland`, `heath`, `scrub`, `forest`, `hills`, `mountains`, `marsh`, `desert`, `snow`, `water`, `paved`, `difficult`, `shallow-water`, `deep-water`, `impassable` |
 | `site` | an icon on its parent's map: `village`, `town`, `city`, `castle`, `tower`, `temple`, `ruin`, `cave`, `mine`, `camp`, `farm`, `port` |
 | `group` | `true` for a named whole made of parts (a forest over many hexes) |
-| `conditions` | list: `[darkness, "ankle-deep water"]` |
+| `light` | `bright`, `dim`, `dark`, `daylight`; inherited by the places inside (see "Light") |
+| `conditions` | list: `["ankle-deep water", fog]`; never darkness, which is `light` |
 | `grid`, `orientation` | `{ size: 5, unit: ft }`, `{ up: n }`; inherited. All rooms of one map share their parent's |
 
 Do not write `shape`, `origin`, `legend`, `terrain`, `footprint` or `level`: `build` does, from the maps.
@@ -142,13 +143,13 @@ contents:
 | --- | --- | --- |
 | `mob` | `creatures` (required: `name`, `count`, `ext`), `behavior` | location, passage, npc, fixture, loot, event |
 | `npc` | one named person: `role`, `goals`, `personality`, `attitude` (`friendly`, `neutral`, `hostile`), `catalog` | location, passage |
-| `loot` | `items` (`name`, `quantity`, `value`, `rarity`, `notes`), `coins` (`pp`, `gp`, `ep`, `sp`, `cp`), `container` | as mob, or in a mob |
+| `loot` | `items` (`name`, `quantity`, `value`, `rarity`, `notes`), `coins` (`pp`, `gp`, `ep`, `sp`, `cp`), `container`, `light` (a light source) | as mob, or in a mob |
 | `trap` | `trigger`, `detect`, `disarm`, `save`, `effect`, `armed`, `resets` | as mob |
-| `fixture` | `interactions` | as mob |
+| `fixture` | `interactions`, `light` (a light source: see "Light") | as mob |
 | `clue` | `content` (required), `targets` (ids it points to) | as mob, or in a mob or document |
 | `document` | a thing to hand over: `form`, `text` | as mob, or in a mob |
 | `event` | `trigger` (required), `effect`, `repeat` (`once`, `each`); what it brings is in its `contents` | as mob |
-| `encounter-table` | `die` ("d6"), `when`, `entries` (`range: 1` or `"2-3"`, `text`, `mob`); or `mode: sequence` without die and ranges | as mob |
+| `encounter-table` | `die` ("d6"), `when`, `travel` (`hours`, `chance`; see below), `entries` (`range: 1` or `"2-3"`, `text`, `mob`); or `mode: sequence` without die and ranges | as mob |
 | `service` | `offers` (`name`, `price`), `hours` | as mob |
 
 Being inside something means being in its `contents`: the key in the guard's pocket is loot in the
@@ -165,8 +166,87 @@ Cases that come up often:
   room, and an event says what changes.
 - **A scene that depends on the time or on an action** (midnight at the altar, the alarm): an `event`
   each, with its own read-aloud text, and in its `contents` what it brings.
+- **How often wandering monsters are checked while travelling overland** ("check every 4 hours on
+  the road, 1 on a d6"): `travel: { hours: 4, chance: "1 in 6" }` on the encounter table of the road,
+  the wilderness or whatever holds the ground travelled. One roll per `hours` of travel; `chance` is
+  `"<n> in <m>"` with whole numbers, 1 <= n <= m; without `chance` every roll brings an encounter.
+  `travel` needs `version: "0.15"` in `world.yaml`. Rules:
+  - Only overland travel. Frequencies in a dungeon (every 2 turns, every round, every watch) stay in
+    `when`, in the source's words; never convert them.
+  - Other dice become odds: "encounter on 11+ on a d12" is `"2 in 12"`; "1-2 on a d6" is `"2 in 6"`;
+    "1 on a d6" is `"1 in 6"`; "automatic" or "always" has no `chance`.
+  - "Twice a day" is one roll per 4 hours when a day of travel is 8 hours, the length unless the
+    source gives another ("a day of 12 hours of marching": 6). "Once a day" is 8 hours.
+  - What `travel` cannot say stays in `when`: "only by night", "not on the road", "doubled in the
+    marsh". Leave `when` out when `travel` says it all.
+  - If in doubt (a frequency per watch or per day of mixed travel and camping, odds that are not a
+    single die, no length for the day), leave `travel` out, keep the prose in `when`, and say so in
+    `check`.
+  - Two tables with `travel` for one place: only the first counts. Give each kind of ground its own
+    place, or keep one table.
+
+  ```yaml
+  id: road-encounters
+  type: encounter-table
+  parent: old-road
+  name: Encounters on the road
+  die: d6
+  travel: { hours: 4, chance: "1 in 6" }
+  when: Not at night.
+  entries:
+    - { range: 1, text: Bandits }
+    - { range: "2-6", text: A merchant }
+  ```
+
 - **Six tombs, one of them empty**: one fixture each when they differ or stand apart on the map, else
   one fixture that says so. Do not choose which one is empty: say so in `check`.
+
+## Light
+
+`light` on a location says how lit the place is, whatever the party brings: `bright`, `dim`, `dark`
+or `daylight` (lit by the sun: bright by day, dark by night). The places inside inherit it, so say
+it once, high up, and write only the exceptions:
+
+```yaml
+id: hollowmere            # the village: daylight, said once
+type: location
+name: Hollowmere
+light: daylight
+---
+id: hollowmere-cellar     # an exception: dark under a village
+type: location
+name: Cellar
+parent: hollowmere
+light: dark
+```
+
+- `light`, like `travel`, needs `version: "0.15"` in `world.yaml`: older versions ignore it.
+- Only from what the source says or plainly implies: "unlit unless noted" is `dark` on the dungeon;
+  an open region or village by day is `daylight`; a glowing fungus grotto is `dim`. A dungeon whose
+  text never mentions light stays without `light`, with a `check` on its root saying so. A world with
+  no `light` at all is fine. Darkness is never written in `conditions`.
+- **Sources** are objects: a fixture for what stays (a fireplace, a wall lamp, a brazier), a loot for
+  what the party may carry off (a lantern on a hook, a torch in a sconce that can be taken). Give one
+  only when the text gives it; do not add lamps to make a room look lived in.
+
+```yaml
+id: guard-brazier
+type: fixture
+name: Brazier
+light: { source: brazier }   # candle, torch, lamp, lantern, brazier, fireplace or campfire
+```
+
+  - `source` gives the usual reach (a candle 5 ft bright, 10 dim; a lamp 15/45; a lantern 30/60; a
+    torch, brazier, fireplace or campfire 20/40). Write `bright` and `dim` (distances from the
+    source, `dim` at least `bright`, in `ft` or with `unit: m`) only when the source states them.
+  - `lit: false` for one that is out at the start: an unlit torch, a cold fireplace, a candle not
+    yet lit. A source burns unless the text says otherwise.
+  - `fixed: true` for light that cannot be lit or put out: a magical lamp, a sun-crystal, light
+    from out of reach.
+  - One fixture for a group of identical lamps ("cold blue lamps along the hall"), drawn on every
+    cell they stand on (`marks` in the map, `at: "10,4-11,4"`).
+- **A source changes nothing in a place whose light is not stated.** When you write sources, give the
+  place (or the dungeon above it) its `light` too, even if the source says nothing; add a `check`.
 
 ## What the source leaves blank
 
