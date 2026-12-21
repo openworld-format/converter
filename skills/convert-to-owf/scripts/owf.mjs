@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The tools of the convert-to-owf skill. `node owf.mjs` prints how to use them.
+// The tools of the convert-to-owf skill. `owf` prints how to use them.
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -8,12 +8,12 @@ import { drawMap, mapsOf, read } from "./lib/draw.mjs";
 import { outputPath } from "./lib/output.mjs";
 import { ruler } from "./lib/picture.mjs";
 
-const USAGE = `node owf.mjs ruler <picture> [--out ruler.png] [--cell 24 | --cell 24,23.5] [--left 0] [--top 0] [--hex] [--crop x1,y1,x2,y2]
+const USAGE = `owf ruler <picture> [--out ruler.png] [--cell 24 | --cell 24,23.5] [--left 0] [--top 0] [--hex] [--crop x1,y1,x2,y2]
     Lays numbers over a source map. Without --cell they are pixels (and so is --crop); with it,
     cells, whose first one has its top left corner at --left, --top.
-node owf.mjs build <draft folder> [--out world.owf]
+owf build <draft folder> [--out world.owf]
     Cuts the draft's maps into floor plans, checks the world, writes it when it has no errors.
-node owf.mjs draw <world.owf> [--draft <draft folder>] [--out folder] [--map name] [--crop x1,y1,x2,y2]
+owf draw <world.owf> [--draft <draft folder>] [--out folder] [--map name] [--crop x1,y1,x2,y2]
     Draws every map of the world; with --draft, over the pictures its map files name.
 Results are written only inside the folder the command runs in.`;
 

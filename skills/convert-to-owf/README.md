@@ -94,17 +94,22 @@ file; they are only on your disk (and in what Claude Code sends to Anthropic as 
 ## First publication of the package (for the owner)
 
 The release workflow ([`.github/workflows/release.yml`](../../.github/workflows/release.yml)) publishes
-on a tag `vX.Y.Z` with npm trusted publishing and provenance, with no token. Once, on npmjs.com, with
-an account that may publish under the name `openworld-converter` (it was free on 2026-12-21):
+on a tag `vX.Y.Z`, always with provenance, and never by hand. Trusted publishing (no token) is set in
+a package's settings, so it needs the package to exist. The first publication therefore uses a token,
+once. With an account that may publish under the name `openworld-converter` (free on 2026-12-21):
 
-1. Trusted publishing is set in a package's settings, so the package must exist first: put a first
-   version on npm by hand, from a machine you trust, in `skills/convert-to-owf` (`npm ci
-   --ignore-scripts`, `npm test`, then `npm` with the `publish --access public` command). If npm lets
-   you add a trusted publisher before the first publication, do step 2 first and skip this.
-2. npmjs.com, the package `openworld-converter`, Settings, Trusted Publisher, GitHub Actions:
-   organisation or user `openworld-format`, repository `converter`, workflow filename `release.yml`.
-3. From then on, a tag `v<the version in package.json>` on a commit of `main` publishes it; a version
-   already on npm is skipped.
+1. On npmjs.com, create a granular access token: read and write, limited to this one package (if npm
+   will not let you choose a package that does not exist yet, limit it to the packages and scopes you
+   would allow for a single day), with the shortest expiry offered.
+2. On GitHub, in the settings of `openworld-format/converter`, Secrets and variables, Actions: add a
+   repository secret `NPM_TOKEN` with the token.
+3. Push the tag `v<the version in package.json>`. The workflow sees the secret, and only its publishing
+   step does, as the environment variable of the one command that publishes; GitHub masks it in logs.
+4. After the first release, on npmjs.com, the package `openworld-converter`, Settings, Trusted
+   Publisher, GitHub Actions: organisation or user `openworld-format`, repository `converter`,
+   workflow filename `release.yml`.
+5. Delete the `NPM_TOKEN` secret on GitHub and revoke the token on npmjs.com. From then on a tag
+   publishes with trusted publishing; a version already on npm is skipped.
 
 ## Whose world is it?
 

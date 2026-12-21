@@ -1,8 +1,9 @@
 # Releases a version: push a tag "vX.Y.Z" matching skills/convert-to-owf/package.json, and this workflow
 #   0. refuses the tag unless its commit is on main,
 #   1. runs the tests,
-#   2. publishes the package openworld-converter on npm (trusted publishing: no token, provenance
-#      attached), unless that version is already there,
+#   2. publishes the package openworld-converter on npm with provenance, unless that version is
+#      already there: with trusted publishing (no token), or, for the first publication only, with the
+#      repository secret NPM_TOKEN when it is set,
 #   3. creates the GitHub release, with its notes from skills/convert-to-owf/CHANGELOG.md.
 #
 # The skill (SKILL.md) calls the tools at one exact version, which the tests keep equal to
@@ -10,8 +11,8 @@
 #
 # npm side, once: npmjs.com → openworld-converter → Settings → Trusted Publisher → GitHub Actions,
 # organisation or user "openworld-format", repository "converter", workflow "release.yml".
-# A package that does not exist yet has no settings page: see "First publication" in
-# skills/convert-to-owf/README.md.
+# A package that does not exist yet has no settings page, so its first publication uses the
+# secret NPM_TOKEN: see "First publication" in skills/convert-to-owf/README.md.
 name: Release
 
 on:
@@ -64,12 +65,20 @@ jobs:
           npm ci --ignore-scripts
           npm test
 
+      # Only this step sees the secret NPM_TOKEN, and only as an environment variable of the one
+      # command that publishes (GitHub also masks it in logs). Without the secret: trusted publishing.
       - name: Publish on npm
+        env:
+          FIRST_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           if [ "$(npm view "openworld-converter@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then
             echo "openworld-converter@$VERSION is already on npm: not publishing it again."
+          elif [ -n "$FIRST_TOKEN" ]; then
+            echo "Publishing with the token NPM_TOKEN (first publication only), with provenance."
+            NODE_AUTH_TOKEN="$FIRST_TOKEN" npm publish --access public --provenance
           else
-            npm publish --access public
+            echo "Publishing with trusted publishing, with provenance."
+            npm publish --access public --provenance
           fi
 
       - name: Create the GitHub release
