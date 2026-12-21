@@ -65,7 +65,8 @@ parent: cave                 # the location it is in
 | `ground` | `grassland`, `farmland`, `heath`, `scrub`, `forest`, `hills`, `mountains`, `marsh`, `desert`, `snow`, `water`, `paved`, `difficult`, `shallow-water`, `deep-water`, `impassable` |
 | `site` | an icon on its parent's map: `village`, `town`, `city`, `castle`, `tower`, `temple`, `ruin`, `cave`, `mine`, `camp`, `farm`, `port` |
 | `group` | `true` for a named whole made of parts (a forest over many hexes) |
-| `conditions` | list: `[darkness, "ankle-deep water"]` |
+| `light` | `bright`, `dim`, `dark`, `daylight`; inherited by the places inside (see "Light") |
+| `conditions` | list: `["ankle-deep water", fog]`; never darkness, which is `light` |
 | `grid`, `orientation` | `{ size: 5, unit: ft }`, `{ up: n }`; inherited. All rooms of one map share their parent's |
 
 Do not write `shape`, `origin`, `legend`, `terrain`, `footprint` or `level`: `build` does, from the maps.
@@ -142,9 +143,9 @@ contents:
 | --- | --- | --- |
 | `mob` | `creatures` (required: `name`, `count`, `ext`), `behavior` | location, passage, npc, fixture, loot, event |
 | `npc` | one named person: `role`, `goals`, `personality`, `attitude` (`friendly`, `neutral`, `hostile`), `catalog` | location, passage |
-| `loot` | `items` (`name`, `quantity`, `value`, `rarity`, `notes`), `coins` (`pp`, `gp`, `ep`, `sp`, `cp`), `container` | as mob, or in a mob |
+| `loot` | `items` (`name`, `quantity`, `value`, `rarity`, `notes`), `coins` (`pp`, `gp`, `ep`, `sp`, `cp`), `container`, `light` (a light source) | as mob, or in a mob |
 | `trap` | `trigger`, `detect`, `disarm`, `save`, `effect`, `armed`, `resets` | as mob |
-| `fixture` | `interactions` | as mob |
+| `fixture` | `interactions`, `light` (a light source: see "Light") | as mob |
 | `clue` | `content` (required), `targets` (ids it points to) | as mob, or in a mob or document |
 | `document` | a thing to hand over: `form`, `text` | as mob, or in a mob |
 | `event` | `trigger` (required), `effect`, `repeat` (`once`, `each`); what it brings is in its `contents` | as mob |
@@ -199,6 +200,52 @@ Cases that come up often:
 
 - **Six tombs, one of them empty**: one fixture each when they differ or stand apart on the map, else
   one fixture that says so. Do not choose which one is empty: say so in `check`.
+
+## Light
+
+`light` on a location says how lit the place is, whatever the party brings: `bright`, `dim`, `dark`
+or `daylight` (lit by the sun: bright by day, dark by night). The places inside inherit it, so say
+it once, high up, and write only the exceptions:
+
+```yaml
+id: hollowmere            # the village: daylight, said once
+type: location
+name: Hollowmere
+light: daylight
+---
+id: hollowmere-cellar     # an exception: dark under a village
+type: location
+name: Cellar
+parent: hollowmere
+light: dark
+```
+
+- Only from what the source says or plainly implies: "unlit unless noted" is `dark` on the dungeon;
+  an open region or village by day is `daylight`; a glowing fungus grotto is `dim`. A dungeon whose
+  text never mentions light stays without `light`, with a `check` on its root saying so. A world with
+  no `light` at all is fine. Darkness is never written in `conditions`.
+- **Sources** are objects: a fixture for what stays (a fireplace, a wall lamp, a brazier), a loot for
+  what the party may carry off (a lantern on a hook, a torch in a sconce that can be taken). Give one
+  only when the text gives it; do not add lamps to make a room look lived in.
+
+```yaml
+id: guard-brazier
+type: fixture
+name: Brazier
+light: { source: brazier }   # candle, torch, lamp, lantern, brazier, fireplace or campfire
+```
+
+  - `source` gives the usual reach (a candle 5 ft bright, 10 dim; a lamp 15/45; a lantern 30/60; a
+    torch, brazier, fireplace or campfire 20/40). Write `bright` and `dim` (distances from the
+    source, `dim` at least `bright`, in `ft` or with `unit: m`) only when the source states them.
+  - `lit: false` for one that is out at the start: an unlit torch, a cold fireplace, a candle not
+    yet lit. A source burns unless the text says otherwise.
+  - `fixed: true` for light that cannot be lit or put out: a magical lamp, a sun-crystal, light
+    from out of reach.
+  - One fixture for a group of identical lamps ("cold blue lamps along the hall"), drawn on every
+    cell they stand on (`marks` in the map, `at: "10,4-11,4"`).
+- **A source changes nothing in a place whose light is not stated.** When you write sources, give the
+  place (or the dungeon above it) its `light` too, even if the source says nothing; add a `check`.
 
 ## What the source leaves blank
 

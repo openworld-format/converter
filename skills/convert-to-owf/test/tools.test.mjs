@@ -225,3 +225,24 @@ test("the travel example of the guide is read, and travel reaches the world as w
   // openworld-validator before 0.9 does not know travel (0.15) yet: that is the only thing it may say
   assert.deepEqual(r.errors.filter((e) => !/unknown attribute "travel"/.test(e)), []);
 });
+
+test("the light examples of the guide are read, and light reaches the world as written", () => {
+  const guide = fs.readFileSync(fileURLToPath(new URL("../references/objects.md", import.meta.url)), "utf8");
+  const section = guide.slice(guide.indexOf("\n## Light\n"), guide.indexOf("\n## What the source leaves blank"));
+  const blocks = [...section.matchAll(/```yaml\n([\s\S]*?)```/g)].map((m) => m[1]);
+  assert.equal(blocks.length, 2);
+  const [village, cellar] = YAML.parseAllDocuments(blocks[0]).map((d) => d.toJS());
+  const brazier = YAML.parse(blocks[1]);
+  assert.equal(village.light, "daylight");
+  assert.equal(cellar.light, "dark");
+  assert.deepEqual(brazier.light, { source: "brazier" });
+  const r = build(draft({
+    "v.yaml": village, "c.yaml": cellar,
+    "b.yaml": { ...brazier, parent: "hollowmere-cellar" },
+  }));
+  assert.equal(get(r, "hollowmere").light, "daylight");
+  assert.equal(get(r, "hollowmere-cellar").light, "dark");
+  assert.deepEqual(get(r, "guard-brazier").light, { source: "brazier" });
+  // openworld-validator before 0.9 does not know light (0.15) yet: that is the only thing it may say
+  assert.deepEqual(r.errors.filter((e) => !/unknown attribute "light"/.test(e)), []);
+});
