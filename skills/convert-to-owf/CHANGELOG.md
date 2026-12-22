@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 — 2026-12-21
+## 0.1.0 — 2026-12-22
 
 First listing of the plugin in the Claude plugin marketplace. No change to the format.
 
