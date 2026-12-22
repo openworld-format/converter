@@ -1,17 +1,39 @@
 {
-  "name": "convert-to-owf",
+  "name": "openworld-converter",
   "version": "0.1.0",
-  "private": true,
   "description": "The tools of the convert-to-owf skill: a ruler over a source map, the map cutter, and pictures to check the result.",
   "license": "MIT",
+  "homepage": "https://github.com/openworld-format/converter",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/openworld-format/converter.git",
+    "directory": "skills/convert-to-owf"
+  },
   "type": "module",
-  "bin": { "owf": "scripts/owf.mjs" },
-  "scripts": { "test": "node --test test/*.test.mjs" },
+  "bin": {
+    "openworld-converter": "scripts/owf.mjs",
+    "owf": "scripts/owf.mjs"
+  },
+  "files": [
+    "scripts",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
   "dependencies": {
     "@resvg/resvg-js": "^2.6.2",
     "openworld-core": "^0.10.0",
     "openworld-validator": "^0.9.0",
     "yaml": "^2.9.1"
   },
-  "engines": { "node": ">=20.10" }
+  "engines": {
+    "node": ">=20.10"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
 }

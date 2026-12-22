@@ -95,9 +95,9 @@ downwards; a crossed square a pit or trap; `C` in a box usually a chest or coffi
 ## The ruler
 
 ```bash
-node "$SKILL/scripts/owf.mjs" ruler p81.png --out r.png                  # numbers in pixels
-node "$SKILL/scripts/owf.mjs" ruler p81.png --crop 50,220,350,420 --out r.png     # zoomed in
-node "$SKILL/scripts/owf.mjs" ruler p81.png --cell 22.8 --left 58 --top 230 --crop 0,0,29,28 --out r.png
+npx --yes --ignore-scripts openworld-converter@0.1.0 ruler p81.png --out r.png                  # numbers in pixels
+npx --yes --ignore-scripts openworld-converter@0.1.0 ruler p81.png --crop 50,220,350,420 --out r.png     # zoomed in
+npx --yes --ignore-scripts openworld-converter@0.1.0 ruler p81.png --cell 22.8 --left 58 --top 230 --crop 0,0,29,28 --out r.png
 ```
 
 Look at the whole picture first: titles, notes and the north arrow are outside what the ruler shows.

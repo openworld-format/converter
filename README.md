@@ -63,11 +63,15 @@ Claude reads the source and writes the text; ordinary code does the geometry and
 The tools also work by hand:
 
 ```bash
-cd skills/convert-to-owf && npm install
-node scripts/owf.mjs ruler map.png --cell 22.8 --left 58 --top 230
-node scripts/owf.mjs build my-draft --out my-world.owf
-node scripts/owf.mjs draw my-world.owf --draft my-draft
+npx --yes --ignore-scripts openworld-converter@0.1.0 ruler map.png --cell 22.8 --left 58 --top 230
+npx --yes --ignore-scripts openworld-converter@0.1.0 build my-draft --out my-world.owf
+npx --yes --ignore-scripts openworld-converter@0.1.0 draw my-world.owf --draft my-draft
 ```
+
+The skill's [README](skills/convert-to-owf/README.md) says exactly what it runs on your machine, what it
+downloads and what it sends. Short version: the tools are an npm package, downloaded once from npm;
+they open no connection of their own; your files go nowhere except, as with any Claude conversation, to
+Anthropic.
 
 [`references/maps.md`](skills/convert-to-owf/references/maps.md) describes the map files,
 [`references/objects.md`](skills/convert-to-owf/references/objects.md) everything else in a draft.

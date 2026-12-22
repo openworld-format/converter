@@ -1,11 +1,11 @@
 {
-  "name": "convert-to-owf",
+  "name": "openworld-converter",
   "version": "0.1.0",
   "lockfileVersion": 3,
   "requires": true,
   "packages": {
     "": {
-      "name": "convert-to-owf",
+      "name": "openworld-converter",
       "version": "0.1.0",
       "license": "MIT",
       "dependencies": {

@@ -1,0 +1,93 @@
+# Releases a version: push a tag "vX.Y.Z" matching skills/convert-to-owf/package.json, and this workflow
+#   0. refuses the tag unless its commit is on main,
+#   1. runs the tests,
+#   2. publishes the package openworld-converter on npm with provenance, unless that version is
+#      already there: with trusted publishing (no token), or, for the first publication only, with the
+#      repository secret NPM_TOKEN when it is set,
+#   3. creates the GitHub release, with its notes from skills/convert-to-owf/CHANGELOG.md.
+#
+# The skill (SKILL.md) calls the tools at one exact version, which the tests keep equal to
+# package.json and to the plugin's version in .claude-plugin/plugin.json.
+#
+# npm side, once: npmjs.com → openworld-converter → Settings → Trusted Publisher → GitHub Actions,
+# organisation or user "openworld-format", repository "converter", workflow "release.yml".
+# A package that does not exist yet has no settings page, so its first publication uses the
+# secret NPM_TOKEN: see "First publication" in skills/convert-to-owf/README.md.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # create the release
+  id-token: write # prove to npm that this workflow is publishing
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: skills/convert-to-owf
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # the whole history, to tell whether the tag is on main
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      # trusted publishing needs a recent npm, newer than the one Node ships with
+      - name: A recent npm, at a fixed version
+        run: npm install -g --ignore-scripts npm@12.2.3 && npm --version
+
+      - name: Tag and package.json agree
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $VERSION"
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: The tag is on main
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag $GITHUB_REF_NAME points at $GITHUB_SHA, which is not on main: only commits on main are released."
+            exit 1
+          fi
+
+      - name: Test
+        run: |
+          npm ci --ignore-scripts
+          npm test
+
+      # Only this step sees the secret NPM_TOKEN, and only as an environment variable of the one
+      # command that publishes (GitHub also masks it in logs). Without the secret: trusted publishing.
+      - name: Publish on npm
+        env:
+          FIRST_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ "$(npm view "openworld-converter@$VERSION" version 2>/dev/null)" = "$VERSION" ]; then
+            echo "openworld-converter@$VERSION is already on npm: not publishing it again."
+          elif [ -n "$FIRST_TOKEN" ]; then
+            echo "Publishing with the token NPM_TOKEN (first publication only), with provenance."
+            NODE_AUTH_TOKEN="$FIRST_TOKEN" npm publish --access public --provenance --ignore-scripts
+          else
+            echo "Publishing with trusted publishing, with provenance."
+            npm publish --access public --provenance --ignore-scripts
+          fi
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # the notes: this version's section of CHANGELOG.md, without its heading
+          awk -v v="$VERSION" '
+            /^## / { on = (index($0, "## " v " ") == 1 || $0 == "## " v); next }
+            on' CHANGELOG.md > notes.md
+          printf '\n\nOn npm: [openworld-converter@%s](https://www.npmjs.com/package/openworld-converter/v/%s)\n' "$VERSION" "$VERSION" >> notes.md
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag
