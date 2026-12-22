@@ -79,8 +79,8 @@ loader of `@resvg/resvg-js` (the picture renderer): on Linux, when Node has no `
 installed fonts to write the numbers.
 
 **What is downloaded**, from `registry.npmjs.org`, by npx, the first time (afterwards from npm's cache,
-normally `~/.npm/_cacache`): the package `openworld-converter@0.1.0`, and what it depends on, at the
-versions fixed in its `npm-shrinkwrap.json`: `openworld-core`, `openworld-validator` (which brings its own
+normally `~/.npm/_cacache`): the package `openworld-converter@0.1.0`, and what it depends on. The package pins its direct
+dependencies to exact versions, and what they depend on follows their own ranges: `openworld-core`, `openworld-validator` (which brings its own
 copy of `openworld-core` and `ajv`, `fast-deep-equal`, `fast-uri`, `json-schema-traverse`,
 `require-from-string`), `yaml`, and `@resvg/resvg-js`, and with it the one native renderer for your
 system and processor (`@resvg/resvg-js-<platform>`, for example `darwin-arm64` or `linux-x64-gnu`),
