@@ -1,6 +1,6 @@
 {
   "name": "openworld-converter",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Turns PDFs, maps, sketches and descriptions into OpenWorld Format (OWF) worlds.",
   "author": {
     "name": "OpenWorld Format"

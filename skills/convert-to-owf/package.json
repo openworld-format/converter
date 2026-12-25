@@ -1,6 +1,6 @@
 {
   "name": "openworld-converter",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The tools of the convert-to-owf skill: a ruler over a source map, the map cutter, and pictures to check the result.",
   "license": "MIT",
   "homepage": "https://github.com/openworld-format/converter",
