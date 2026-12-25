@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
-import { DMShape, liftFolder, readWorld } from "openworld-core";
+import { DMShape, liftFolder, older, readWorld } from "openworld-core";
 import { validate } from "openworld-validator";
 import { cellList, key } from "./cells.mjs";
 import { doorEnds } from "./doors.mjs";
@@ -51,6 +51,23 @@ class Sheet {
     for (const [x, y] of cells) this.cells.set(key(x, y), c);
   }
 
+  /** the letter of a legend list of these ids (SPEC §8.2, from 0.16): one that already stands for the
+   *  same ids, else a free one */
+  listLetter(pool, ids) {
+    const same = (v) => Array.isArray(v) && v.length === ids.length && ids.every((i) => v.includes(i));
+    const known = Object.keys(this.legend).find((c) => same(this.legend[c]));
+    if (known) return known;
+    const c = pool.find((l) => !this.legend[l] && !this.terrain[l]);
+    if (!c) throw new Error(`more things on one plan than there are letters for (${ids.join(", ")})`);
+    this.legend[c] = ids;
+    return c;
+  }
+
+  /** what stands in a cell, as a list of ids */
+  idsAt(x, y) {
+    return [this.legend[this.cells.get(key(x, y))] ?? []].flat();
+  }
+
   /** drops the letters that something else has covered entirely */
   tidy() {
     const drawn = new Set(this.cells.values());
@@ -65,6 +82,7 @@ class MapCutter {
     this.sheets = new Map(plan.places.map((id) => [id, new Sheet()]));
     this.taken = new Set(); // cells that already hold a passage or a thing
     this.sides = []; // [{ passage, end, side }]: where the map puts each end, as drawn
+    this.faces = new Map(); // cell -> the sides, as drawn, that its passages are on
   }
 
   problem(text) { this.plan.problems.add(text); }
@@ -122,11 +140,24 @@ class MapCutter {
     return true;
   }
 
+  /** a passage in a cell that holds something already: from 0.16 both stand in it, as a legend list.
+   *  Not when two passages of the list would be on one side of the cell (validator warning 10). */
+  share(id, spot) {
+    if (older(this.world.version, "0.16")) return false;
+    const sheet = this.sheets.get(spot.id);
+    const cells = spot.cells.filter(([x, y]) => this.taken.has(key(x, y)));
+    if (cells.some(([x, y]) => sheet.idsAt(x, y).includes(id) || (spot.side && this.faces.get(key(x, y))?.includes(spot.side)))) return false;
+    for (const [x, y] of spot.cells) if (!this.taken.has(key(x, y))) { sheet.put([[x, y]], PASSAGE_LETTERS, sheet.legend, id); this.taken.add(key(x, y)); }
+    for (const [x, y] of cells) sheet.cells.set(key(x, y), sheet.listLetter(PASSAGE_LETTERS, [...sheet.idsAt(x, y), id]));
+    return true;
+  }
+
   passageEnd(p, spot) {
     const end = p.a === spot.id ? "a" : "b";
     if (p.nature === "opening" && ["up", "down"].includes(p[`side_${end}`]?.direction)) throw new Error(`${p.id} goes ${p[`side_${end}`].direction}: an opening is in a wall, so make its nature "shaft", "trapdoor", "ladder" or "stairs"`);
     if (p[end] !== spot.id) throw new Error(`cell ${key(...spot.cells[0])} is in ${spot.id}, which is not an end of ${p.id} (${p.a}, ${p.b})`);
-    if (!this.place(p.id, spot, PASSAGE_LETTERS)) this.notes.push(`${this.plan.name}: ${p.id} shares cell ${key(...spot.cells[0])} with something else, so it is listed as an exit of ${spot.id} but its wall there is drawn closed: move one of the two, if the map allows it`);
+    if (!this.place(p.id, spot, PASSAGE_LETTERS) && !this.share(p.id, spot)) this.notes.push(`${this.plan.name}: ${p.id} shares cell ${key(...spot.cells[0])} with something else, so it is listed as an exit of ${spot.id} but its wall there is drawn closed: move one of the two, if the map allows it`);
+    else if (spot.side) for (const [x, y] of spot.cells) this.faces.set(key(x, y), [...(this.faces.get(key(x, y)) ?? []), spot.side]);
     if (spot.side) this.sides.push({ passage: p, end, side: spot.side });
   }
 

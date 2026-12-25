@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 — unreleased
+
+Reads and writes OWF 0.16.
+
+- **Passages that share a cell**: where two passages fall on one cell of a plan, `build` no longer leaves the second one out. From version 0.16 it writes a legend list (`X: [a, b]`), reuses a list that already names the same ids, and the wall is drawn open. Two passages of a list on one side of the cell would make the validator's warning 10, so for those the old note stays (the passage is listed as an exit, its wall drawn closed). A draft that declares a version before 0.16 gets the old note too, as a list is an error there. A thing still gives way to a passage.
+- The guides name OWF 0.16: `references/objects.md` (its example `world.yaml` says `version: "0.16"`) and `references/maps.md` (shared cells).
+- Depends on `openworld-core` 0.12.0 and `openworld-validator` 0.10.0 (were 0.10.0 and 0.9.0), both exact.
+
 ## 0.1.0 — 2026-12-22
 
 First listing of the plugin in the Claude plugin marketplace. No change to the format.
