@@ -11,7 +11,7 @@ guess.
 The skill is the instructions in [`SKILL.md`](SKILL.md) and [`references/`](references). Its tools,
 which do the geometry and the checking, are the npm package
 [`openworld-converter`](https://www.npmjs.com/package/openworld-converter), source in
-[`scripts/`](scripts). The skill runs them at one exact version (0.1.0), written in `SKILL.md`.
+[`scripts/`](scripts). The skill runs them at one exact version (0.2.0), written in `SKILL.md`.
 
 ## What it needs
 
@@ -58,7 +58,7 @@ own, and the tools contain no network code.
 **Commands it runs on your machine**, through Claude Code's shell tool, under your permission settings (it asks
 before a command you have not allowed):
 
-- `npx --yes --ignore-scripts openworld-converter@0.1.0 <ruler|build|draw> …`: the tools. `--yes` lets
+- `npx --yes --ignore-scripts openworld-converter@0.2.0 <ruler|build|draw> …`: the tools. `--yes` lets
   npx install the package without a question; `--ignore-scripts` means no install script of any package
   runs.
 - Started by the tools themselves, on Linux only and only when Node has no `process.report`: `which
@@ -79,7 +79,7 @@ loader of `@resvg/resvg-js` (the picture renderer): on Linux, when Node has no `
 installed fonts to write the numbers.
 
 **What is downloaded**, from `registry.npmjs.org`, by npx, the first time (afterwards from npm's cache,
-normally `~/.npm/_cacache`): the package `openworld-converter@0.1.0`, and what it depends on. The package pins its direct
+normally `~/.npm/_cacache`): the package `openworld-converter@0.2.0`, and what it depends on. The package pins its direct
 dependencies to exact versions, and what they depend on follows their own ranges: `openworld-core`, `openworld-validator` (which brings its own
 copy of `openworld-core` and `ajv`, `fast-deep-equal`, `fast-uri`, `json-schema-traverse`,
 `require-from-string`), `yaml`, and `@resvg/resvg-js`, and with it the one native renderer for your

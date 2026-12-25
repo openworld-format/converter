@@ -9,10 +9,11 @@ import YAML from "yaml";
 import { readWorld } from "openworld-core";
 import { build } from "../scripts/lib/build.mjs";
 import { cellList, parseCells } from "../scripts/lib/cells.mjs";
+import { mapSvg, mapsOf } from "../scripts/lib/draw.mjs";
 import { loadPicture, savePng } from "../scripts/lib/picture.mjs";
 
 const CLI = fileURLToPath(new URL("../scripts/owf.mjs", import.meta.url));
-const WORLD = { format: "openworld", version: "0.15", world: { title: "Test", grid: { size: 5, unit: "ft" } } };
+const WORLD = { format: "openworld", version: "0.16", world: { title: "Test", grid: { size: 5, unit: "ft" } } };
 const room = (id, more = {}) => ({ id, type: "location", name: id, parent: "keep", ...more });
 const KEEP = { id: "keep", type: "location", name: "Keep", access: "passages" };
 
@@ -25,7 +26,7 @@ function draft(files, world = WORLD) {
   }
   return dir;
 }
-const two = (map, more = {}) => draft({ "keep.yaml": KEEP, "a.yaml": room("hall"), "b.yaml": room("cell"), ...more, "maps/keep.yaml": { of: "keep", rooms: { hall: "1,1-3,3", cell: "4,1-5,3" }, ...map } });
+const two = (map, more = {}, world = WORLD) => draft({ "keep.yaml": KEEP, "a.yaml": room("hall"), "b.yaml": room("cell"), ...more, "maps/keep.yaml": { of: "keep", rooms: { hall: "1,1-3,3", cell: "4,1-5,3" }, ...map } }, world);
 const get = (r, id) => r.world.objects.find((o) => o.id === id);
 
 test("cells", () => {
@@ -76,14 +77,14 @@ test("north to the right: directions are true, sides are as drawn", () => {
   assert.deepEqual(r.errors, []);
 });
 
-test("two doors on one cell of a corridor: one is drawn, both are kept", () => {
+test("two doors on one cell of a corridor: both are drawn, in a list", () => {
   const r = build(two({
     rooms: { hall: "0,0-1,1", cell: "2,0-2,1", far: "3,0-4,1" },
     doors: [{ id: "d", a: "hall", b: "cell", nature: "door", at: "2,0 left" }, { id: "e", a: "cell", b: "far", nature: "door", at: "2,0 right" }],
   }, { "f.yaml": room("far") }));
-  assert.deepEqual(r.errors, []);
-  assert.equal(r.notes.length, 1);
-  assert.equal(get(r, "e").side_a.direction, "e");
+  assert.deepEqual([r.errors, r.warnings, r.notes], [[], [], []]);
+  assert.deepEqual(get(r, "cell").legend, { B: ["d", "e"] });
+  assert.equal(readWorld(r.world).direction(readWorld(r.world).get("e"), "a"), "e");
 });
 
 test("levels, stairs marked on both, a thing and water on the plan", () => {
@@ -162,11 +163,31 @@ test("the command line: a draft with errors is not written", () => {
   assert.ok(!fs.existsSync(path.join(dir, "w.owf")));
 });
 
-test("a thing gives way to a door, and is named", () => {
-  const r = build(two({ doors: [{ id: "d", a: "hall", b: "cell", nature: "door" }], marks: [{ id: "altar", at: "3,2" }] }, { "a.yaml": room("hall", { contents: [{ id: "altar", type: "fixture" }] }) }));
+test("before 0.16 a thing gives way to a door, and is named", () => {
+  const r = build(two({ doors: [{ id: "d", a: "hall", b: "cell", nature: "door" }], marks: [{ id: "altar", at: "3,2" }] }, { "a.yaml": room("hall", { contents: [{ id: "altar", type: "fixture" }] }) }, { ...WORLD, version: "0.15" }));
   assert.deepEqual(r.errors, []);
   assert.equal(get(r, "hall").shape, "...\n..A\n...\n");
   assert.match(r.notes.join(), /altar is not drawn/);
+});
+
+test("from 0.16 a thing joins a door in its cell, and the drawing shows both", () => {
+  const r = build(two({ doors: [{ id: "d", a: "hall", b: "cell", nature: "door" }], marks: [{ id: "altar", at: "3,2" }] }, { "a.yaml": room("hall", { contents: [{ id: "altar", type: "fixture", name: "Altar" }] }) }));
+  assert.deepEqual([r.errors, r.warnings, r.notes], [[], [], []]);
+  assert.deepEqual(get(r, "hall").legend, { B: ["d", "altar"] });
+  const svg = mapSvg(readWorld(r.world), mapsOf(readWorld(r.world))[0]);
+  assert.equal(svg.match(/fill="#a40"\/>/g).length, 1);
+  assert.match(svg, />Altar</);
+  assert.doesNotMatch(svg, /d,altar/);
+  assert.match(svg, /#06c/);
+});
+
+test("an opening partly on a shared cell has the plain letter and the list, and is drawn on both", () => {
+  const r = corner([doorTo("d", "cell", "3,2-3,3 right"), doorTo("e", "yard", "2,3-3,3 down")]);
+  assert.deepEqual([r.errors, r.warnings, r.notes], [[], [], []]);
+  assert.deepEqual(get(r, "hall").legend, { A: "d", B: "e", C: ["d", "e"] });
+  assert.equal(get(r, "hall").shape, "...\n..A\n.BC\n");
+  const svg = mapSvg(readWorld(r.world), mapsOf(readWorld(r.world))[0]);
+  assert.equal(svg.match(/stroke="#06c"/g).length, 8, "d and e on two cells at each end");
 });
 
 test("several objects in one file, and errors that name the file", () => {
@@ -180,12 +201,56 @@ test("several objects in one file, and errors that name the file", () => {
   assert.doesNotMatch(errors, /unknown attribute "(id|type|name|entries)"/);
 });
 
-test("a thing gives way to an opening too, and an opening cannot go down", () => {
+test("before 0.16 a thing gives way to an opening too, and an opening cannot go down", () => {
   const more = { "a.yaml": room("hall", { contents: [{ id: "pit", type: "trap" }] }) };
-  const r = build(two({ doors: [{ id: "o", a: "hall", b: "cell", nature: "opening", at: "3,2 right" }], marks: [{ id: "pit", at: "3,2" }] }, more));
+  const r = build(two({ doors: [{ id: "o", a: "hall", b: "cell", nature: "opening", at: "3,2 right" }], marks: [{ id: "pit", at: "3,2" }] }, more, { ...WORLD, version: "0.15" }));
   assert.deepEqual(get(r, "hall").legend, { A: "o" });
-  assert.deepEqual([r.errors, r.warnings, r.notes.length], [[], [], 1]);
+  assert.deepEqual([r.errors, r.warnings, r.notes.length], [[], ["version 0.15: this checker implements 0.16"], 1]);
   assert.match(build(two({ doors: [{ id: "o", a: "hall", b: "cell", nature: "opening", side_a: { direction: "down" } }] })).errors.join(), /make its nature "shaft"/);
+});
+
+const yard = { "y.yaml": room("yard") };
+const corner = (doors, world = WORLD, marks = undefined, hall = room("hall")) => build(draft({ "keep.yaml": KEEP, "a.yaml": hall, "b.yaml": room("cell"), ...yard, "maps/keep.yaml": { of: "keep", rooms: { hall: "1,1-3,3", cell: "4,1-5,3", yard: "1,4-3,5" }, doors, marks } }, world));
+const doorTo = (id, b, at) => ({ id, a: "hall", b, nature: "door", at });
+
+test("two passages in one cell are a legend list, and the wall is open", () => {
+  const r = corner([doorTo("d", "cell", "3,3 right"), doorTo("e", "yard", "3,3 down")]);
+  assert.deepEqual([r.errors, r.warnings, r.notes], [[], [], []]);
+  assert.deepEqual(get(r, "hall").legend, { B: ["d", "e"] });
+  assert.equal(get(r, "hall").shape, "...\n...\n..B\n");
+  const core = readWorld(r.world);
+  assert.deepEqual([core.direction(core.get("d"), "a"), core.direction(core.get("e"), "a")], ["e", "s"]);
+});
+
+test("a list is reused for the same ids in every cell that holds them", () => {
+  const strip = { "n.yaml": room("north"), "s.yaml": room("south") };
+  const r = build(draft({ "keep.yaml": KEEP, "a.yaml": room("hall"), ...strip, "maps/keep.yaml": { of: "keep", rooms: { north: "1,1-3,1", hall: "1,2-3,2", south: "1,3-3,3" }, doors: [{ id: "d", a: "hall", b: "north", nature: "opening", at: "1,2-3,2 up" }, { id: "e", a: "hall", b: "south", nature: "opening", at: "1,2-3,2 down" }] } }));
+  assert.deepEqual([r.errors, r.warnings, r.notes], [[], [], []]);
+  assert.deepEqual(get(r, "hall").legend, { B: ["d", "e"] });
+  assert.equal(get(r, "hall").shape, "BBB\n");
+});
+
+test("a thing marked on a cell that holds a list joins the list", () => {
+  const hall = room("hall", { contents: [{ id: "pit", type: "trap" }] });
+  const r = corner([doorTo("d", "cell", "3,3 right"), doorTo("e", "yard", "3,3 down")], WORLD, [{ id: "pit", at: "3,3" }], hall);
+  assert.deepEqual([r.errors, r.warnings, r.notes], [[], [], []]);
+  assert.deepEqual(get(r, "hall").legend, { C: ["d", "e", "pit"] });
+  const svg = mapSvg(readWorld(r.world), mapsOf(readWorld(r.world))[0]);
+  assert.equal(svg.match(/fill="#a40"\/>/g).length, 1);
+  assert.doesNotMatch(svg, /d,e,pit/);
+});
+
+test("two passages on one side of a cell are not put in one list", () => {
+  const r = corner([doorTo("d", "cell", "3,3 right"), doorTo("f", "cell", "3,3 right"), doorTo("g", "yard", "1,3 down")]);
+  assert.deepEqual([r.errors, get(r, "hall").legend], [[], { A: "d", B: "g" }]);
+  assert.deepEqual(r.notes.map((n) => /: (\S+) shares cell (\S+) /.exec(n).slice(1)), [["f", "3,3"], ["f", "4,3"]]);
+  assert.equal(r.warnings.some((w) => /same side/.test(w)), false);
+});
+
+test("before 0.16 a passage in a taken cell is left out, with a note", () => {
+  const r = corner([doorTo("d", "cell", "3,3 right"), doorTo("e", "yard", "3,3 down")], { ...WORLD, version: "0.15" });
+  assert.deepEqual(get(r, "hall").legend, { A: "d" });
+  assert.equal(r.notes.length, 1);
 });
 
 test("the example map of the guide builds", () => {
@@ -274,11 +339,11 @@ test("the skill calls the package at its own exact version, and the plugin has t
   assert.ok(fs.readFileSync(HERE("README.md"), "utf8").includes(`\`${call} <ruler|build|draw>`), "the README names that call");
 });
 
-test("the package ships its tools, README and licence, and its first changelog entry is its version", () => {
+test("the package ships its tools, README and licence, and its first released changelog entry is its version", () => {
   const pkg = JSON.parse(fs.readFileSync(HERE("package.json"), "utf8"));
   assert.equal(pkg.private, undefined);
   for (const f of ["scripts/owf.mjs", "README.md", "LICENSE", "CHANGELOG.md"]) assert.ok(fs.existsSync(HERE(f)), f);
   assert.equal(fs.readFileSync(HERE("LICENSE"), "utf8"), fs.readFileSync(HERE("../../LICENSE"), "utf8"));
-  assert.equal(/^## (\d+\.\d+\.\d+)/m.exec(fs.readFileSync(HERE("CHANGELOG.md"), "utf8"))?.[1], pkg.version);
+  assert.equal(/^## (\d+\.\d+\.\d+)(?!\d| — unreleased)/m.exec(fs.readFileSync(HERE("CHANGELOG.md"), "utf8"))?.[1], pkg.version);
   for (const bin of Object.values(pkg.bin)) assert.ok(fs.existsSync(HERE(bin)), bin);
 });

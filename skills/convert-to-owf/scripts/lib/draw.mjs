@@ -57,9 +57,9 @@ class LevelDrawing {
   end(p, e) {
     const o = this.where.get(p[e]);
     if (!o) return null;
-    const sh = this.core.shapeOf(o.id), g = DMShape.glyphFor(o.legend, p.id);
-    if (!g) return null;
-    return { side: this.core.wallEdge(p, e), cells: DMShape.cells(sh, g).map(([x, y]) => [x + o.origin.x, y + o.origin.y]) };
+    const sh = this.core.shapeOf(o.id), found = DMShape.cellsOfId(sh, o.legend, p.id);
+    if (!found.length) return null;
+    return { side: this.core.wallEdge(p, e), cells: found.map(([x, y]) => [x + o.origin.x, y + o.origin.y]) };
   }
 
   passage(p) {
@@ -75,7 +75,7 @@ class LevelDrawing {
 
   things(o) {
     const sh = this.core.shapeOf(o.id);
-    for (const [g, id] of Object.entries(o.legend ?? {})) {
+    for (const [g, value] of Object.entries(o.legend ?? {})) for (const id of DMShape.legendIds(value)) {
       const t = this.core.get(id);
       if (t?.type === "passage") continue;
       const pts = DMShape.cells(sh, g).map(([x, y]) => this.s.centre(x + o.origin.x, y + o.origin.y));
@@ -101,6 +101,12 @@ class LevelDrawing {
     this.rooms.forEach((o) => this.label(o));
     return ruler + this.out.join("");
   }
+}
+
+/** one map -> its drawing as SVG (without a picture under it), or null when nothing is placed on it */
+export function mapSvg(core, { of, level, hex }) {
+  const d = new LevelDrawing(core, of, level, new Scale({}, hex), false), range = d.range();
+  return range ? d.svg(range) : null;
 }
 
 /** one map -> the picture's path, or null when nothing is placed on it */

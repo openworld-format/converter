@@ -63,9 +63,9 @@ Claude reads the source and writes the text; ordinary code does the geometry and
 The tools also work by hand:
 
 ```bash
-npx --yes --ignore-scripts openworld-converter@0.1.0 ruler map.png --cell 22.8 --left 58 --top 230
-npx --yes --ignore-scripts openworld-converter@0.1.0 build my-draft --out my-world.owf
-npx --yes --ignore-scripts openworld-converter@0.1.0 draw my-world.owf --draft my-draft
+npx --yes --ignore-scripts openworld-converter@0.2.0 ruler map.png --cell 22.8 --left 58 --top 230
+npx --yes --ignore-scripts openworld-converter@0.2.0 build my-draft --out my-world.owf
+npx --yes --ignore-scripts openworld-converter@0.2.0 draw my-world.owf --draft my-draft
 ```
 
 The skill's [README](skills/convert-to-owf/README.md) says exactly what it runs on your machine, what it

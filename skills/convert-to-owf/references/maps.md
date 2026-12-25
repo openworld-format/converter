@@ -40,11 +40,17 @@ In YAML, quote every cell inside `{ }` or `[ ]`: the comma would split it.
 - Round rooms, diagonals and cave walls become steps: a cell belongs to the room when at least half
   of it does. A round or eight-sided room 5 cells wide or more loses its corner cells; a smaller
   one stays a square, or it turns into a cross, and its description says it is round.
-- **One thing per cell.** A cell of a room's plan holds one passage or one object. When two want
-  the same cell, passages come before objects, and `build` notes the one left out. Mark an object on
-  the next cell (the altar one row in front of the secret door behind it). A passage left out is still listed as an exit, but the wall looks closed on the
-  plan of that room: move one of the two with `at`, or make a short corridor part of the room it
-  serves. Where the map leaves no choice (a one-cell prison with two doors), leave it.
+- **Several things in one cell.** Where two want one cell (two exits in a corner, a door and
+  stairs, an altar in front of a door), `build` writes them all in the cell as a legend list
+  (OWF 0.16: `X: [door-north, door-west, altar]`), reuses a list wherever the same ids stand
+  together, and draws the walls open. Give each passage its `at` side, so that they are on
+  different sides of the cell: two passages on one side stay apart (the validator warns about that),
+  and `build` notes the one left out; it is still listed as an exit, but the wall looks closed on
+  the plan of that room. Move one with `at`, or make a short corridor part of the room it serves.
+  With `version` before 0.16 in `world.yaml` a list is an error, so one thing holds a cell: passages
+  come before objects, and `build` notes the one left out. Mark an object on the next cell (the
+  altar one row in front of the secret door behind it). Where the map leaves no choice (a
+  one-cell prison with two doors), leave it.
 
 For an irregular cave or a small sketch, letters can be quicker than rectangles. Both can be in one
 file:
@@ -95,9 +101,9 @@ downwards; a crossed square a pit or trap; `C` in a box usually a chest or coffi
 ## The ruler
 
 ```bash
-npx --yes --ignore-scripts openworld-converter@0.1.0 ruler p81.png --out r.png                  # numbers in pixels
-npx --yes --ignore-scripts openworld-converter@0.1.0 ruler p81.png --crop 50,220,350,420 --out r.png     # zoomed in
-npx --yes --ignore-scripts openworld-converter@0.1.0 ruler p81.png --cell 22.8 --left 58 --top 230 --crop 0,0,29,28 --out r.png
+npx --yes --ignore-scripts openworld-converter@0.2.0 ruler p81.png --out r.png                  # numbers in pixels
+npx --yes --ignore-scripts openworld-converter@0.2.0 ruler p81.png --crop 50,220,350,420 --out r.png     # zoomed in
+npx --yes --ignore-scripts openworld-converter@0.2.0 ruler p81.png --cell 22.8 --left 58 --top 230 --crop 0,0,29,28 --out r.png
 ```
 
 Look at the whole picture first: titles, notes and the north arrow are outside what the ruler shows.
