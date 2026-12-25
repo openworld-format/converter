@@ -9,6 +9,7 @@ import YAML from "yaml";
 import { readWorld } from "openworld-core";
 import { build } from "../scripts/lib/build.mjs";
 import { cellList, parseCells } from "../scripts/lib/cells.mjs";
+import { mapSvg, mapsOf } from "../scripts/lib/draw.mjs";
 import { loadPicture, savePng } from "../scripts/lib/picture.mjs";
 
 const CLI = fileURLToPath(new URL("../scripts/owf.mjs", import.meta.url));
@@ -25,7 +26,7 @@ function draft(files, world = WORLD) {
   }
   return dir;
 }
-const two = (map, more = {}) => draft({ "keep.yaml": KEEP, "a.yaml": room("hall"), "b.yaml": room("cell"), ...more, "maps/keep.yaml": { of: "keep", rooms: { hall: "1,1-3,3", cell: "4,1-5,3" }, ...map } });
+const two = (map, more = {}, world = WORLD) => draft({ "keep.yaml": KEEP, "a.yaml": room("hall"), "b.yaml": room("cell"), ...more, "maps/keep.yaml": { of: "keep", rooms: { hall: "1,1-3,3", cell: "4,1-5,3" }, ...map } }, world);
 const get = (r, id) => r.world.objects.find((o) => o.id === id);
 
 test("cells", () => {
@@ -162,11 +163,31 @@ test("the command line: a draft with errors is not written", () => {
   assert.ok(!fs.existsSync(path.join(dir, "w.owf")));
 });
 
-test("a thing gives way to a door, and is named", () => {
-  const r = build(two({ doors: [{ id: "d", a: "hall", b: "cell", nature: "door" }], marks: [{ id: "altar", at: "3,2" }] }, { "a.yaml": room("hall", { contents: [{ id: "altar", type: "fixture" }] }) }));
+test("before 0.16 a thing gives way to a door, and is named", () => {
+  const r = build(two({ doors: [{ id: "d", a: "hall", b: "cell", nature: "door" }], marks: [{ id: "altar", at: "3,2" }] }, { "a.yaml": room("hall", { contents: [{ id: "altar", type: "fixture" }] }) }, { ...WORLD, version: "0.15" }));
   assert.deepEqual(r.errors, []);
   assert.equal(get(r, "hall").shape, "...\n..A\n...\n");
   assert.match(r.notes.join(), /altar is not drawn/);
+});
+
+test("from 0.16 a thing joins a door in its cell, and the drawing shows both", () => {
+  const r = build(two({ doors: [{ id: "d", a: "hall", b: "cell", nature: "door" }], marks: [{ id: "altar", at: "3,2" }] }, { "a.yaml": room("hall", { contents: [{ id: "altar", type: "fixture", name: "Altar" }] }) }));
+  assert.deepEqual([r.errors, r.warnings, r.notes], [[], [], []]);
+  assert.deepEqual(get(r, "hall").legend, { B: ["d", "altar"] });
+  const svg = mapSvg(readWorld(r.world), mapsOf(readWorld(r.world))[0]);
+  assert.equal(svg.match(/fill="#a40"\/>/g).length, 1);
+  assert.match(svg, />Altar</);
+  assert.doesNotMatch(svg, /d,altar/);
+  assert.match(svg, /#06c/);
+});
+
+test("an opening partly on a shared cell has the plain letter and the list, and is drawn on both", () => {
+  const r = corner([doorTo("d", "cell", "3,2-3,3 right"), doorTo("e", "yard", "2,3-3,3 down")]);
+  assert.deepEqual([r.errors, r.warnings, r.notes], [[], [], []]);
+  assert.deepEqual(get(r, "hall").legend, { A: "d", B: "e", C: ["d", "e"] });
+  assert.equal(get(r, "hall").shape, "...\n..A\n.BC\n");
+  const svg = mapSvg(readWorld(r.world), mapsOf(readWorld(r.world))[0]);
+  assert.equal(svg.match(/stroke="#06c"/g).length, 8, "d and e on two cells at each end");
 });
 
 test("several objects in one file, and errors that name the file", () => {
@@ -180,16 +201,16 @@ test("several objects in one file, and errors that name the file", () => {
   assert.doesNotMatch(errors, /unknown attribute "(id|type|name|entries)"/);
 });
 
-test("a thing gives way to an opening too, and an opening cannot go down", () => {
+test("before 0.16 a thing gives way to an opening too, and an opening cannot go down", () => {
   const more = { "a.yaml": room("hall", { contents: [{ id: "pit", type: "trap" }] }) };
-  const r = build(two({ doors: [{ id: "o", a: "hall", b: "cell", nature: "opening", at: "3,2 right" }], marks: [{ id: "pit", at: "3,2" }] }, more));
+  const r = build(two({ doors: [{ id: "o", a: "hall", b: "cell", nature: "opening", at: "3,2 right" }], marks: [{ id: "pit", at: "3,2" }] }, more, { ...WORLD, version: "0.15" }));
   assert.deepEqual(get(r, "hall").legend, { A: "o" });
-  assert.deepEqual([r.errors, r.warnings, r.notes.length], [[], [], 1]);
+  assert.deepEqual([r.errors, r.warnings, r.notes.length], [[], ["version 0.15: this checker implements 0.16"], 1]);
   assert.match(build(two({ doors: [{ id: "o", a: "hall", b: "cell", nature: "opening", side_a: { direction: "down" } }] })).errors.join(), /make its nature "shaft"/);
 });
 
 const yard = { "y.yaml": room("yard") };
-const corner = (doors, world = WORLD) => build(draft({ "keep.yaml": KEEP, "a.yaml": room("hall"), "b.yaml": room("cell"), ...yard, "maps/keep.yaml": { of: "keep", rooms: { hall: "1,1-3,3", cell: "4,1-5,3", yard: "1,4-3,5" }, doors } }, world));
+const corner = (doors, world = WORLD, marks = undefined, hall = room("hall")) => build(draft({ "keep.yaml": KEEP, "a.yaml": hall, "b.yaml": room("cell"), ...yard, "maps/keep.yaml": { of: "keep", rooms: { hall: "1,1-3,3", cell: "4,1-5,3", yard: "1,4-3,5" }, doors, marks } }, world));
 const doorTo = (id, b, at) => ({ id, a: "hall", b, nature: "door", at });
 
 test("two passages in one cell are a legend list, and the wall is open", () => {
@@ -207,6 +228,16 @@ test("a list is reused for the same ids in every cell that holds them", () => {
   assert.deepEqual([r.errors, r.warnings, r.notes], [[], [], []]);
   assert.deepEqual(get(r, "hall").legend, { B: ["d", "e"] });
   assert.equal(get(r, "hall").shape, "BBB\n");
+});
+
+test("a thing marked on a cell that holds a list joins the list", () => {
+  const hall = room("hall", { contents: [{ id: "pit", type: "trap" }] });
+  const r = corner([doorTo("d", "cell", "3,3 right"), doorTo("e", "yard", "3,3 down")], WORLD, [{ id: "pit", at: "3,3" }], hall);
+  assert.deepEqual([r.errors, r.warnings, r.notes], [[], [], []]);
+  assert.deepEqual(get(r, "hall").legend, { C: ["d", "e", "pit"] });
+  const svg = mapSvg(readWorld(r.world), mapsOf(readWorld(r.world))[0]);
+  assert.equal(svg.match(/fill="#a40"\/>/g).length, 1);
+  assert.doesNotMatch(svg, /d,e,pit/);
 });
 
 test("two passages on one side of a cell are not put in one list", () => {
@@ -313,6 +344,6 @@ test("the package ships its tools, README and licence, and its first released ch
   assert.equal(pkg.private, undefined);
   for (const f of ["scripts/owf.mjs", "README.md", "LICENSE", "CHANGELOG.md"]) assert.ok(fs.existsSync(HERE(f)), f);
   assert.equal(fs.readFileSync(HERE("LICENSE"), "utf8"), fs.readFileSync(HERE("../../LICENSE"), "utf8"));
-  assert.equal(/^## (\d+\.\d+\.\d+)(?! — unreleased)/m.exec(fs.readFileSync(HERE("CHANGELOG.md"), "utf8"))?.[1], pkg.version);
+  assert.equal(/^## (\d+\.\d+\.\d+)(?!\d| — unreleased)/m.exec(fs.readFileSync(HERE("CHANGELOG.md"), "utf8"))?.[1], pkg.version);
   for (const bin of Object.values(pkg.bin)) assert.ok(fs.existsSync(HERE(bin)), bin);
 });

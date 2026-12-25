@@ -140,15 +140,20 @@ class MapCutter {
     return true;
   }
 
-  /** a passage in a cell that holds something already: from 0.16 both stand in it, as a legend list.
-   *  Not when two passages of the list would be on one side of the cell (validator warning 10). */
+  /** something in a cell that holds something already: from 0.16 both stand in it, as a legend list.
+   *  Not when two passages of the list would be on one side of the cell (validator warning 10): the
+   *  side is the one the map gives, so a passage marked without a side is not compared. */
   share(id, spot) {
     if (older(this.world.version, "0.16")) return false;
-    const sheet = this.sheets.get(spot.id);
+    const sheet = this.sheets.get(spot.id), passage = this.byId.get(id)?.type === "passage";
+    const [pool, letters] = passage ? [PASSAGE_LETTERS, PASSAGE_LETTERS] : [OBJECT_LETTERS, PASSAGE_LETTERS];
     const cells = spot.cells.filter(([x, y]) => this.taken.has(key(x, y)));
-    if (cells.some(([x, y]) => sheet.idsAt(x, y).includes(id) || (spot.side && this.faces.get(key(x, y))?.includes(spot.side)))) return false;
-    for (const [x, y] of spot.cells) if (!this.taken.has(key(x, y))) { sheet.put([[x, y]], PASSAGE_LETTERS, sheet.legend, id); this.taken.add(key(x, y)); }
-    for (const [x, y] of cells) sheet.cells.set(key(x, y), sheet.listLetter(PASSAGE_LETTERS, [...sheet.idsAt(x, y), id]));
+    if (cells.some(([x, y]) => sheet.idsAt(x, y).includes(id) || (passage && spot.side && this.faces.get(key(x, y))?.includes(spot.side)))) return false;
+    for (const [x, y] of spot.cells) if (!this.taken.has(key(x, y))) { sheet.put([[x, y]], pool, sheet.legend, id); this.taken.add(key(x, y)); }
+    for (const [x, y] of cells) {
+      const ids = [...sheet.idsAt(x, y), id];
+      sheet.cells.set(key(x, y), sheet.listLetter(ids.some((i) => this.byId.get(i)?.type === "passage") ? letters : OBJECT_LETTERS, ids));
+    }
     return true;
   }
 
@@ -174,7 +179,7 @@ class MapCutter {
     let holder = o;
     while (holder && holder.type !== "location") holder = this.byId.get(holder.parent);
     if (holder?.id !== spot.id) throw new Error(`cell ${key(...spot.cells[0])} is in ${spot.id}, but ${id} is in ${holder?.id ?? "nothing"}`);
-    if (!this.place(id, spot, OBJECT_LETTERS)) this.notes.push(`${this.plan.name}: ${id} is not drawn, as a door or another thing holds cell ${at}: mark it on a cell beside it`);
+    if (!this.place(id, spot, OBJECT_LETTERS) && !this.share(id, spot)) this.notes.push(`${this.plan.name}: ${id} is not drawn, as a door or another thing holds cell ${at}: mark it on a cell beside it`);
   }
 
   cut(id) {
