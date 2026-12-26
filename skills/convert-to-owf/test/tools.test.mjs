@@ -189,6 +189,19 @@ test("an item whose name says it is magic needs a rarity", () => {
   for (const n of ["Non-magical sword", "Épée non magique", "Anti-magic cloak", "Nonmagical rope"]) assert.equal(warned(n), 0, n);
 });
 
+test("values of the wrong type are the validator's errors: catalogHints skips them and build does not throw", () => {
+  const files = { "a.yaml": room("hall", { contents: [
+    { id: "m", type: "mob", name: 7, creatures: [{ name: 7, catalog: 5 }] },
+    { id: "n", type: "npc", name: { x: 1 }, catalog: 5 },
+    { id: "l", type: "loot", items: [{ name: ["a"], catalog: 5, ext: 3 }, { name: "Ale", catalog: { a: 1 } }] },
+    { id: "s", type: "service", offers: [{ name: 4, catalog: 6 }] },
+  ] }) };
+  let r;
+  assert.doesNotThrow(() => { r = build(two(DOOR, files)); });
+  assert.ok(r.errors.length > 0);
+  assert.doesNotThrow(() => catalogHints({ objects: [{ id: "x", type: "mob", creatures: "wolf" }, { id: "y", type: "loot", items: 5 }, { id: "z", type: "loot", items: [null, 3] }] }));
+});
+
 test("an offer has no rarity, so a magic offer is not warned about", () => {
   const world = { objects: [{ id: "s", type: "service", offers: [{ name: "Longsword +1" }, { name: "Scroll", catalog: "dnd5e:spell-scroll" }] }] };
   assert.deepEqual(catalogHints(world).warnings, []);
