@@ -238,15 +238,24 @@ export function longNotes(world) {
     .map((o) => `${o.id}: notes are ${o.notes.length} characters, over ${NOTE_LIMIT}: summarise, and move details into objects`);
 }
 
-/** a name with its profile in brackets: "(Kiril, 90 pv)", "(goblin, 7 HP)" */
-const PROFILE_IN_NAME = /\([^)]*\d\s*(?:hp|pv)\b[^)]*\)/i;
-const GENERIC_ENTRY = /plus-\d|:spell-scroll/;
-/** a name that says it is magic: "+2", or a word for magic (whole word, accents and case ignored) */
-const MAGIC_NAME = /(?:^|[^\w+])\+\d|(?<![\p{L}\p{N}])(?:magic|magical|magiques?|magic[oa]s?|magisch\p{L}*|magiczn\p{L}*)(?![\p{L}\p{N}])/iu;
+/** hit points in a name's brackets: "(Bruno, 90 pv)", "(goblin, 7 HP)". The text of each pair of brackets
+ *  is taken first, then looked at, so no pattern has to search across it. */
+const BRACKETS = /\(([^()]*)\)/g;
+const HIT_POINTS = /\d\s?(?:hp|pv)\b/i;
+const profileInName = (name) => [...name.matchAll(BRACKETS)].some((m) => HIT_POINTS.test(m[1]));
+/** a generic catalog entry: the slug ends in plus-<n> or is spell-scroll */
+const PLUS_SLUG = /(?:^|-)plus-\d+$/;
+const isGeneric = (catalog) => { const slug = catalog.slice(catalog.indexOf(":") + 1); return PLUS_SLUG.test(slug) || slug === "spell-scroll"; };
+/** a name that says it is magic: "+2", or a word for magic (whole word, accents and case ignored), but
+ *  not "non-magical" or "anti-magic" */
+const NOT_MAGIC = /\b(?:non|anti)[\s-]?magi\w*/gi;
+const MAGIC_NAME = /(?<!\d)\+\d|\b(?:magic(?:al)?|magiques?|magic[oa]s?|magisch\w*|magiczn\w*)\b/i;
 const plain = (t) => t.normalize("NFD").replace(/\p{M}/gu, "");
+const saysMagic = (name) => MAGIC_NAME.test(plain(name).replace(NOT_MAGIC, ""));
 /** at most this many names are listed for what has no catalog hint */
 const FIRST_NAMES = 5;
 
+/** the entries of a loot's items and of a service's offers; only items have a rarity */
 const itemsOf = (o) => [o.type === "loot" ? o.items : [], o.type === "service" ? o.offers : []].flat().filter((e) => e && typeof e === "object");
 
 /** catalog hints and clean names: { missing: { creatures, npcs, items, first (some names) }, warnings }.
@@ -257,13 +266,14 @@ export function catalogHints(world) {
   const lack = (kind, name) => { missing[kind]++; if (missing.first.length < FIRST_NAMES) missing.first.push(name); };
   for (const o of world.objects) {
     const named = o.type === "mob" || o.type === "npc" ? [o.name, ...(o.creatures ?? []).map((c) => c?.name)] : [];
-    for (const n of named) if (typeof n === "string" && PROFILE_IN_NAME.test(n)) warnings.push(`${o.id}: the name "${n}" carries a profile or hit points: keep the name alone, with catalog and ext.<system>.hp`);
+    for (const n of named) if (typeof n === "string" && profileInName(n)) warnings.push(`${o.id}: the name "${n}" carries a profile or hit points: keep the name alone, with catalog and ext.<system>.hp`);
     if (o.type === "npc" && !o.catalog) lack("npcs", o.name ?? o.id);
     for (const c of o.type === "mob" ? o.creatures ?? [] : []) if (!c?.catalog) lack("creatures", c?.name ?? o.id);
     for (const i of itemsOf(o)) {
       if (!i.catalog) lack("items", i.name ?? o.id);
-      const generic = GENERIC_ENTRY.test(i.catalog ?? "") || Object.values(i.ext ?? {}).some((x) => x && typeof x === "object" && (x.base || x.spell));
-      const says = typeof i.name === "string" && MAGIC_NAME.test(plain(i.name));
+      if (o.type !== "loot") continue;
+      const generic = isGeneric(i.catalog ?? "") || Object.values(i.ext ?? {}).some((x) => x && typeof x === "object" && (x.base || x.spell));
+      const says = typeof i.name === "string" && saysMagic(i.name);
       if ((generic || says) && !i.rarity) warnings.push(`${o.id}: ${i.name ?? "an item"} is magic (${generic ? "generic entry, base or spell" : "its name says so"}) but has no rarity`);
     }
   }
@@ -296,7 +306,7 @@ function readable(errors, files) {
   return errors.filter((e) => !unknown(e) || !wrong.has(subject(e))).map((e) => (file.has(subject(e)) ? `${file.get(subject(e))}: ${e.replace(/^schema: /, "")}` : e));
 }
 
-/** a draft folder -> { world, errors, warnings, longNotes (how many warnings are about notes), noCatalog ({ creatures, npcs, items, first }), nameWarnings (profile in a name, magic item without rarity), notes, checks, plans } */
+/** a draft folder -> { world, errors, warnings, longNotes (how many warnings are about notes), noCatalog ({ creatures, npcs, items, first }), notes, checks, plans } */
 export function build(dir) {
   const draft = readDraft(dir);
   const doors = doorFiles(draft.maps);
@@ -329,6 +339,6 @@ export function build(dir) {
   warnings.push(...hints.warnings);
   const missing = unplaced(world, plans);
   if (missing.length) notes.push(`on no map, though the places beside them are: ${missing.join(", ")}`);
-  return { world, errors: [...new Set(errors)], warnings, longNotes: long.length, noCatalog: hints.missing, nameWarnings: hints.warnings.length, notes, checks: checksOf(world), plans };
+  return { world, errors: [...new Set(errors)], warnings, longNotes: long.length, noCatalog: hints.missing, notes, checks: checksOf(world), plans };
 }
 

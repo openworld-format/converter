@@ -145,16 +145,16 @@ contents:
 
 | Type | Its own attributes | Where it may be |
 | --- | --- | --- |
-| `mob` | `creatures` (required: `name`, `count`, `ext`), `behavior` | location, passage, npc, fixture, loot, event |
+| `mob` | `creatures` (required: `name`, `count`, `catalog`, `ext`), `behavior` | location, passage, npc, fixture, loot, event |
 | `npc` | one named person: `role`, `goals`, `personality`, `attitude` (`friendly`, `neutral`, `hostile`), `catalog` | location, passage |
-| `loot` | `items` (`name`, `quantity`, `value`, `rarity`, `notes`), `coins` (`pp`, `gp`, `ep`, `sp`, `cp`), `container`, `light` (a light source) | as mob, or in a mob |
+| `loot` | `items` (`name`, `quantity`, `catalog`, `rarity`, `value`, `notes`, `ext`), `coins` (`pp`, `gp`, `ep`, `sp`, `cp`), `container`, `light` (a light source) | as mob, or in a mob |
 | `trap` | `trigger`, `detect`, `disarm`, `save`, `effect`, `armed`, `resets` | as mob |
 | `fixture` | `interactions`, `light` (a light source: see "Light") | as mob |
 | `clue` | `content` (required), `targets` (ids it points to) | as mob, or in a mob or document |
 | `document` | a thing to hand over: `form`, `text` | as mob, or in a mob |
 | `event` | `trigger` (required), `effect`, `repeat` (`once`, `each`); what it brings is in its `contents` | as mob |
 | `encounter-table` | `die` ("d6"), `when`, `travel` (`hours`, `chance`; see below), `entries` (`range: 1` or `"2-3"`, `text`, `mob`); or `mode: sequence` without die and ranges | as mob |
-| `service` | `offers` (`name`, `price`), `hours` | as mob |
+| `service` | `offers` (`name`, `price`, `catalog`, `ext`; no `rarity`), `hours` | as mob |
 
 Being inside something means being in its `contents`: the key in the guard's pocket is loot in the
 mob. Statistics, hit points and damage go in `ext`, under the name of the game system, in the
@@ -208,15 +208,17 @@ Cases that come up often:
 ## Catalog hints, clean names, rarity
 
 Where the source makes it clear, tell a host which standard entry each thing is, so it need not guess
-from the display name. A hint is `catalog: <system>:<slug>`: the system of the source (`dnd5e` for D&D
-5e and 2024, otherwise a short name of its own), then the official English name as a slug (lowercase,
-hyphens), even when the world is in another language.
+from the display name. A hint is `catalog: <catalog>:<slug>`: a short name for the catalog (`dnd5e` for
+any 5e catalog, 2014 or 2024; another system gets a short name of its own), then the official English
+name as a slug (lowercase, hyphens), even when the world is in another language. `world.system` stays
+as the spec says (`dnd5e` or `dnd5e-2024`), and `ext` uses the namespace of the world's system.
 
 - **Creatures** in a mob (`creatures[].catalog`), **NPCs with a stat block** (`npc.catalog`) and **items**
   (`items[].catalog`, `offers[].catalog`) that are standard rules entries: `dnd5e:werewolf`,
   `dnd5e:commoner`, `dnd5e:plate-armor`.
-- **The name is the name only**: never the profile or hit points in brackets. "Kiril" or "Loup-garou"
-  with `dnd5e:werewolf`, not "Loup-garou (Kiril, 90 pv)"; "Domestique" with `dnd5e:commoner`. Hit points
+- **The name is the name only**: never the profile or hit points in brackets. "Werewolf" with
+  `dnd5e:werewolf`, not "Werewolf (Mara, 90 hp)"; a named person is an `npc` ("Mara", `dnd5e:werewolf`);
+  "Servant" with `dnd5e:commoner`. Hit points
   that differ from the stat block go in `ext.<system>.hp` (a number). `build` warns about a name with
   brackets holding a number and `hp` or `pv`.
 - **A magic item built on a generic entry**: the generic entry is the `catalog`, and the base item or
@@ -226,7 +228,8 @@ hyphens), even when the world is in another language.
   `dnd5e:spell-scroll` with `ext.dnd5e.spell: fireball`.
 - **`rarity`** on every magic item, and on no mundane one: a host reads an item with no rarity as an
   ordinary object. Use the source's rarity, else the generic entry's, else your best estimate. A
-  "magic" gem or ewer still needs one. `build` warns about a generic entry, base or spell with no rarity.
+  "magic" gem or ewer still needs one. Offers (`service`) have no `rarity`. `build` warns about a loot item
+  with no rarity that has a generic entry, a base or a spell, or a name with `+1` or a word for magic.
 - **Special to the adventure** (a unique artifact, a creature with no standard stat block): use the
   adventure as the prefix, a short slug of its title kept the same all through the world
   (`cos:icon-of-ravenloft`), so a host knows there is no standard entry to look for. Leave `catalog` out
@@ -237,16 +240,21 @@ hyphens), even when the world is in another language.
 ```yaml
 - id: cave-werewolf
   type: mob
-  name: Kiril
-  creatures: [{ name: Kiril, catalog: "dnd5e:werewolf", ext: { dnd5e: { hp: 90 } } }]
+  name: Werewolf
+  creatures: [{ name: Werewolf, catalog: "dnd5e:werewolf" }]
   contents:
-    - id: cave-kiril-loot
+    - id: cave-werewolf-loot
       type: loot
       items:
         - { name: Plate armor +2, catalog: "dnd5e:armor-plus-2", rarity: rare, ext: { dnd5e: { base: plate armor } } }
         - { name: Scroll of fireball, catalog: "dnd5e:spell-scroll", rarity: rare, ext: { dnd5e: { spell: fireball } } }
-        - { name: Rope, quantity: 1 }                                  # mundane: no rarity
-        - { name: Icon of Ravenloft, catalog: "cos:icon-of-ravenloft", rarity: artifact }
+        - { name: Rope }                                               # mundane: no rarity
+        - { name: Icon of Dawn, catalog: "tgt:icon-of-dawn", rarity: artifact }   # special to the adventure
+- id: cave-mara
+  type: npc
+  name: Mara
+  catalog: "dnd5e:werewolf"
+  ext: { dnd5e: { hp: 90 } }                                           # differs from the stat block
 ```
 
 ## Light

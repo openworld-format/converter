@@ -185,6 +185,14 @@ test("an item whose name says it is magic needs a rarity", () => {
   for (const n of ["Longsword +1", "Harnois +2", "Copper ewer, magical", "Aiguière de cuivre magique", "Gemme MAGIQUE du puits", "Espada mágica", "Magisches Horn", "Miecz magiczny"]) assert.equal(warned(n), 1, n);
   for (const n of ["Rope", "Magician's hat", "Tragic mask", "Ale 2+3 pints", "Rod of 10+ feet"]) assert.equal(warned(n), 0, n);
   assert.equal(warned("Longsword +1", { rarity: "uncommon" }), 0);
+  assert.equal(warned("Sling bullet+1"), 1);
+  for (const n of ["Non-magical sword", "Épée non magique", "Anti-magic cloak", "Nonmagical rope"]) assert.equal(warned(n), 0, n);
+});
+
+test("an offer has no rarity, so a magic offer is not warned about", () => {
+  const world = { objects: [{ id: "s", type: "service", offers: [{ name: "Longsword +1" }, { name: "Scroll", catalog: "dnd5e:spell-scroll" }] }] };
+  assert.deepEqual(catalogHints(world).warnings, []);
+  assert.equal(catalogHints(world).missing.items, 1);
 });
 
 test("build and the command line report missing catalog hints", () => {
@@ -358,11 +366,11 @@ test("the travel example of the guide is read, and travel reaches the world as w
 test("the catalog example of the guide builds, with no warning about hints or rarity", () => {
   const guide = fs.readFileSync(fileURLToPath(new URL("../references/objects.md", import.meta.url)), "utf8");
   const section = guide.slice(guide.indexOf("\n## Catalog hints"), guide.indexOf("\n## Light\n"));
-  const mob = YAML.parse(/```yaml\n([\s\S]*?)```/.exec(section)[1])[0];
-  const r = build(draft({ "keep.yaml": KEEP, "m.yaml": { ...mob, parent: "keep" } }));
+  const [mob, npc] = YAML.parse(/```yaml\n([\s\S]*?)```/.exec(section)[1]);
+  const r = build(draft({ "keep.yaml": KEEP, "m.yaml": { ...mob, parent: "keep" }, "n.yaml": { ...npc, parent: "keep" } }));
   assert.deepEqual(r.errors, []);
   assert.deepEqual(r.warnings, []);
-  assert.deepEqual(get(r, "cave-werewolf").creatures[0].ext, { dnd5e: { hp: 90 } });
+  assert.deepEqual(get(r, "cave-mara").ext, { dnd5e: { hp: 90 } });
   assert.deepEqual([r.noCatalog.creatures, r.noCatalog.items], [0, 1]);
 });
 
