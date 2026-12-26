@@ -179,6 +179,14 @@ test("catalog hints: what lacks one is counted, a profile in a name and a magic 
   assert.deepEqual(catalogHints({ objects: [{ id: "x", type: "npc", name: "Mia (age 30)", catalog: "dnd5e:noble" }] }).warnings, []);
 });
 
+test("an item whose name says it is magic needs a rarity", () => {
+  const item = (name, more = {}) => ({ id: "l", type: "loot", items: [{ name, ...more }] });
+  const warned = (name, more) => catalogHints({ objects: [item(name, more)] }).warnings.length;
+  for (const n of ["Longsword +1", "Harnois +2", "Copper ewer, magical", "Aiguière de cuivre magique", "Gemme MAGIQUE du puits", "Espada mágica", "Magisches Horn", "Miecz magiczny"]) assert.equal(warned(n), 1, n);
+  for (const n of ["Rope", "Magician's hat", "Tragic mask", "Ale 2+3 pints", "Rod of 10+ feet"]) assert.equal(warned(n), 0, n);
+  assert.equal(warned("Longsword +1", { rarity: "uncommon" }), 0);
+});
+
 test("build and the command line report missing catalog hints", () => {
   const files = { "a.yaml": room("hall", { contents: [{ id: "g", type: "mob", name: "Goblins", creatures: [{ name: "Goblin", count: 2 }], contents: [{ id: "g-loot", type: "loot", items: [{ name: "Cloak +1", catalog: "dnd5e:cloak-plus-1" }] }] }] }) };
   const r = build(two(DOOR, files));

@@ -241,6 +241,9 @@ export function longNotes(world) {
 /** a name with its profile in brackets: "(Kiril, 90 pv)", "(goblin, 7 HP)" */
 const PROFILE_IN_NAME = /\([^)]*\d\s*(?:hp|pv)\b[^)]*\)/i;
 const GENERIC_ENTRY = /plus-\d|:spell-scroll/;
+/** a name that says it is magic: "+2", or a word for magic (whole word, accents and case ignored) */
+const MAGIC_NAME = /(?:^|[^\w+])\+\d|(?<![\p{L}\p{N}])(?:magic|magical|magiques?|magic[oa]s?|magisch\p{L}*|magiczn\p{L}*)(?![\p{L}\p{N}])/iu;
+const plain = (t) => t.normalize("NFD").replace(/\p{M}/gu, "");
 /** at most this many names are listed for what has no catalog hint */
 const FIRST_NAMES = 5;
 
@@ -260,7 +263,8 @@ export function catalogHints(world) {
     for (const i of itemsOf(o)) {
       if (!i.catalog) lack("items", i.name ?? o.id);
       const generic = GENERIC_ENTRY.test(i.catalog ?? "") || Object.values(i.ext ?? {}).some((x) => x && typeof x === "object" && (x.base || x.spell));
-      if (generic && !i.rarity) warnings.push(`${o.id}: ${i.name ?? "an item"} is magic (generic entry, base or spell) but has no rarity`);
+      const says = typeof i.name === "string" && MAGIC_NAME.test(plain(i.name));
+      if ((generic || says) && !i.rarity) warnings.push(`${o.id}: ${i.name ?? "an item"} is magic (${generic ? "generic entry, base or spell" : "its name says so"}) but has no rarity`);
     }
   }
   return { missing, warnings };
