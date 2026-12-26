@@ -17,9 +17,9 @@ conversions go wrong. Say which cells each room covers, and `build` cuts the sha
 
 ## Setup
 
-The tools are the npm package `openworld-converter`, used at exactly one version, 0.2.0. They need
+The tools are the npm package `openworld-converter`, used at exactly one version, 0.3.0. They need
 Node 20 or later. Every command below is the whole call, `npx --yes --ignore-scripts
-openworld-converter@0.2.0 <command> …`: type it in full each time (the shell keeps nothing between
+openworld-converter@0.3.0 <command> …`: type it in full each time (the shell keeps nothing between
 commands; there is no `owf` command), and never change the version, which is the one these
 instructions were written for. The first call downloads the package and
 the packages it depends on into npm's cache; later calls use the cache.
@@ -90,18 +90,25 @@ them: a paragraph that mentions two goblins, a locked chest and a letter becomes
 holding loot, and a document, not a paragraph in `notes`. That split is what the person is
 converting for.
 
+Keep each `notes` to about 500 characters at most: a summary of what the DM needs at the table, in
+your own words. The DM reads notes in the middle of play, and pasted text is slow to read, bloats
+the file (one conversion had 680 KB of notes in 1.3 MB) and copies the book. So never copy the
+source's paragraphs: paraphrase and summarise. Details go in their objects (`npc`, `mob`, `loot`,
+`trap`, `event`, `clue`, `document`), and what the players perceive goes in `description`. `build`
+warns about every note over 500 characters, with its id; shorten those before delivering.
+
 For a source of more than about 40 places, finish the skeleton first, then give each chapter to a
 subagent if you have them, with the list of ids, `references/objects.md`, and its pages.
 
 ### 5. Build, look, repair
 
 ```bash
-npx --yes --ignore-scripts openworld-converter@0.2.0 build <draft> --out <name>.owf
-npx --yes --ignore-scripts openworld-converter@0.2.0 draw <name>.owf --draft <draft> --out <draft>/drawn
+npx --yes --ignore-scripts openworld-converter@0.3.0 build <draft> --out <name>.owf
+npx --yes --ignore-scripts openworld-converter@0.3.0 draw <name>.owf --draft <draft> --out <draft>/drawn
 ```
 
 `build` names each error with its file; correct the draft and build again until it writes the file.
-Read its notes too: a room in two pieces is usually a misread cell.
+Read its warnings and notes too (a note over 500 characters is a warning): a room in two pieces is usually a misread cell.
 
 Then look at every picture `draw` made, beside its source, room by room: does each outline sit on
 its room, is every door of the original there and in the right wall, is anything missing? Zoom in

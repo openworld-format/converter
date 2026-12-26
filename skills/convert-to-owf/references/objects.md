@@ -33,9 +33,13 @@ world:
 ## Every object
 
 `id` (lowercase, hyphens, unique), `type`, `name`, `parent`, `description` (what the players
-perceive, Markdown), `notes` (DM only), `tags`, `visibility` (`visible`, `hidden`, `dm-only`),
-`discovery` (a check: how a hidden thing is found), `presence` ("only at night"), `where` (its spot
-in the room), `ext`.
+perceive, Markdown), `notes` (DM only, a summary of 500 characters at most: see below), `tags`,
+`visibility` (`visible`, `hidden`, `dm-only`), `discovery` (a check: how a hidden thing is found),
+`presence` ("only at night"), `where` (its spot in the room), `ext`.
+
+`notes` is what the DM needs at the table, in your own words, in about 500 characters at most; `build`
+warns about a longer one. Details belong in objects (`npc`, `mob`, `loot`, `trap`, `event`, `clue`,
+`document`), what the players perceive in `description`. Never paste the source's paragraphs.
 
 Read-aloud text is a callout:
 
