@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 — unreleased
+
+No change to the format.
+
+- **Short DM notes**: the skill now tells the model to keep each `notes` to about 500 characters, a summary in its own words, with details in the proper objects (`npc`, `mob`, `loot`, `trap`, `event`, `clue`, `document`) and player-facing text in `description`, never the source's paragraphs copied. `build` warns (not an error) for every note over that limit (`NOTE_LIMIT`), naming the object and its length, and counts them after the warnings.
+
 ## 0.2.0 — 2026-12-25
 
 Reads and writes OWF 0.16.

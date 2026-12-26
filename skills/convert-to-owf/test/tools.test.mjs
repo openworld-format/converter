@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 import { readWorld } from "openworld-core";
-import { build } from "../scripts/lib/build.mjs";
+import { build, NOTE_LIMIT } from "../scripts/lib/build.mjs";
 import { cellList, parseCells } from "../scripts/lib/cells.mjs";
 import { mapSvg, mapsOf } from "../scripts/lib/draw.mjs";
 import { loadPicture, savePng } from "../scripts/lib/picture.mjs";
@@ -27,6 +27,7 @@ function draft(files, world = WORLD) {
   return dir;
 }
 const two = (map, more = {}, world = WORLD) => draft({ "keep.yaml": KEEP, "a.yaml": room("hall"), "b.yaml": room("cell"), ...more, "maps/keep.yaml": { of: "keep", rooms: { hall: "1,1-3,3", cell: "4,1-5,3" }, ...map } }, world);
+const DOOR = { doors: [{ id: "d", a: "hall", b: "cell", nature: "door" }] };
 const get = (r, id) => r.world.objects.find((o) => o.id === id);
 
 test("cells", () => {
@@ -140,6 +141,22 @@ test("a place in pieces and a place on no map are noted; guesses are listed", ()
   assert.ok(r.notes.some((n) => n.includes("2 pieces")));
   assert.ok(r.notes.some((n) => n.includes("on no map") && n.includes("cell")));
   assert.deepEqual(r.checks, [{ id: "cell", name: "cell", source: "p. 4", check: "its size is a guess" }]);
+});
+
+test("a note over the limit is a warning naming the object and its length, not an error", () => {
+  const long = "x".repeat(NOTE_LIMIT + 1), fine = "y".repeat(NOTE_LIMIT);
+  const r = build(two(DOOR, { "a.yaml": room("hall", { notes: long }), "b.yaml": room("cell", { notes: fine }) }));
+  assert.deepEqual(r.errors, []);
+  const warned = r.warnings.filter((w) => w.includes("notes are"));
+  assert.equal(warned.length, 1);
+  assert.match(warned[0], new RegExp(`^hall: notes are ${NOTE_LIMIT + 1} characters, over ${NOTE_LIMIT}`));
+});
+
+test("the command line counts the notes over the limit", () => {
+  const dir = fs.realpathSync(two(DOOR, { "a.yaml": room("hall", { notes: "z".repeat(NOTE_LIMIT + 5) }) }));
+  const out = execFileSync(process.execPath, [CLI, "build", dir, "--out", path.join(dir, "w.owf")], { encoding: "utf8", cwd: dir });
+  assert.match(out, /hall: notes are 505 characters/);
+  assert.match(out, /Notes over 500 characters: 1\./);
 });
 
 test("the command line: build, draw alone and over a picture, ruler", () => {

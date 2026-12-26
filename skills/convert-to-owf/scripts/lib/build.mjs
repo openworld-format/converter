@@ -229,6 +229,17 @@ function writeDirections(world, sides) {
   }
 }
 
+/** the longest a DM note should be, in characters: a summary for the table, not the book's text */
+export const NOTE_LIMIT = 500;
+
+export const NOTE_WARNING = / notes are \d+ characters, over /;
+
+/** a warning for each note over NOTE_LIMIT, with the id and the length */
+export function longNotes(world) {
+  return world.objects.filter((o) => typeof o.notes === "string" && o.notes.length > NOTE_LIMIT)
+    .map((o) => `${o.id}: notes are ${o.notes.length} characters, over ${NOTE_LIMIT}: summarise, and move details into objects`);
+}
+
 /** every guess and source the author noted, for the report */
 function checksOf(world) {
   return world.objects.filter((o) => o.ext?.converter?.check).map((o) => ({ id: o.id, name: o.name ?? o.id, source: o.ext.converter.source, check: o.ext.converter.check }));
@@ -282,6 +293,7 @@ export function build(dir) {
   errors.push(...readable(r.errors, files).filter((e) => !misplaced || !e.includes(": no direction, and none can be derived")));
   // a passage left off a plan for want of a cell is in the notes already, with what to do
   const warnings = r.warnings.filter((w) => !/ is not in the legend$/.test(w) || !notes.some((n) => n.includes(`: ${/passage (\S+) is not/.exec(w)[1]} shares cell`)));
+  warnings.push(...longNotes(world));
   const missing = unplaced(world, plans);
   if (missing.length) notes.push(`on no map, though the places beside them are: ${missing.join(", ")}`);
   return { world, errors: [...new Set(errors)], warnings, notes, checks: checksOf(world), plans };
