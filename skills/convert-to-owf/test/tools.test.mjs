@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 import { readWorld } from "openworld-core";
-import { build, NOTE_LIMIT } from "../scripts/lib/build.mjs";
+import { build, catalogHints, NOTE_LIMIT } from "../scripts/lib/build.mjs";
 import { cellList, parseCells } from "../scripts/lib/cells.mjs";
 import { mapSvg, mapsOf } from "../scripts/lib/draw.mjs";
 import { loadPicture, savePng } from "../scripts/lib/picture.mjs";
@@ -157,6 +157,37 @@ test("the command line counts the notes over the limit", () => {
   const out = execFileSync(process.execPath, [CLI, "build", dir, "--out", path.join(dir, "w.owf")], { encoding: "utf8", cwd: dir });
   assert.match(out, /hall: notes are 505 characters/);
   assert.match(out, /Notes over 500 characters: 1\./);
+});
+
+const hintsWorld = () => ({ objects: [
+  { id: "m1", type: "mob", name: "Guards", creatures: [{ name: "Guard", count: 2, catalog: "dnd5e:guard" }, { name: "Bruno (Bruno, 90 pv)" }] },
+  { id: "n1", type: "npc", name: "Ada", catalog: "dnd5e:commoner" },
+  { id: "n2", type: "npc", name: "Cob (commoner, 4 HP)" },
+  { id: "l1", type: "loot", items: [{ name: "Plate +2", catalog: "dnd5e:armor-plus-2", ext: { dnd5e: { base: "plate armor" } } }, { name: "Scroll", catalog: "dnd5e:spell-scroll", rarity: "uncommon" }, { name: "Rope" }, { name: "Odd gem", ext: { dnd5e: { spell: "light" } } }] },
+  { id: "s1", type: "service", offers: [{ name: "Ale", catalog: "dnd5e:ale" }, { name: "Bed" }] },
+] });
+
+test("catalog hints: what lacks one is counted, a profile in a name and a magic item with no rarity are warned", () => {
+  const { missing, warnings } = catalogHints(hintsWorld());
+  assert.deepEqual([missing.creatures, missing.npcs, missing.items], [1, 1, 3]);
+  assert.deepEqual(missing.first, ["Bruno (Bruno, 90 pv)", "Cob (commoner, 4 HP)", "Rope", "Odd gem", "Bed"]);
+  assert.equal(warnings.length, 4);
+  assert.ok(warnings.some((w) => w.startsWith("m1: the name") && w.includes("90 pv")));
+  assert.ok(warnings.some((w) => w.startsWith("n2: the name")));
+  assert.ok(warnings.some((w) => w.startsWith("l1: Plate +2 is magic")));
+  assert.ok(warnings.some((w) => w.startsWith("l1: Odd gem is magic")));
+  assert.deepEqual(catalogHints({ objects: [{ id: "x", type: "npc", name: "Mia (age 30)", catalog: "dnd5e:noble" }] }).warnings, []);
+});
+
+test("build and the command line report missing catalog hints", () => {
+  const files = { "a.yaml": room("hall", { contents: [{ id: "g", type: "mob", name: "Goblins", creatures: [{ name: "Goblin", count: 2 }], contents: [{ id: "g-loot", type: "loot", items: [{ name: "Cloak +1", catalog: "dnd5e:cloak-plus-1" }] }] }] }) };
+  const r = build(two(DOOR, files));
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual([r.noCatalog.creatures, r.noCatalog.npcs, r.noCatalog.items], [1, 0, 0]);
+  assert.ok(r.warnings.some((w) => w.startsWith("g-loot: Cloak +1 is magic")));
+  const dir = fs.realpathSync(two(DOOR, files));
+  const out = execFileSync(process.execPath, [CLI, "build", dir, "--out", path.join(dir, "w.owf")], { encoding: "utf8", cwd: dir });
+  assert.match(out, /Without a catalog hint: 1 creatures, 0 NPCs, 0 items/);
 });
 
 test("the command line: build, draw alone and over a picture, ruler", () => {
@@ -314,6 +345,17 @@ test("the travel example of the guide is read, and travel reaches the world as w
   const r = build(draft({ "keep.yaml": KEEP, "t.yaml": { ...table, parent: "keep" } }));
   assert.deepEqual(get(r, "road-encounters").travel, { hours: 4, chance: "1 in 6" });
   assert.deepEqual(r.errors, []);
+});
+
+test("the catalog example of the guide builds, with no warning about hints or rarity", () => {
+  const guide = fs.readFileSync(fileURLToPath(new URL("../references/objects.md", import.meta.url)), "utf8");
+  const section = guide.slice(guide.indexOf("\n## Catalog hints"), guide.indexOf("\n## Light\n"));
+  const mob = YAML.parse(/```yaml\n([\s\S]*?)```/.exec(section)[1])[0];
+  const r = build(draft({ "keep.yaml": KEEP, "m.yaml": { ...mob, parent: "keep" } }));
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.warnings, []);
+  assert.deepEqual(get(r, "cave-werewolf").creatures[0].ext, { dnd5e: { hp: 90 } });
+  assert.deepEqual([r.noCatalog.creatures, r.noCatalog.items], [0, 1]);
 });
 
 test("the light examples of the guide are read, and light reaches the world as written", () => {

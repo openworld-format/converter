@@ -3,7 +3,7 @@
 What a draft's YAML files may hold (OWF 0.16). The full specification:
 https://github.com/openworld-format/spec/blob/main/SPEC.md
 
-Contents: files · every object · locations · passages · contents · checks · templates · sources and
+Contents: files · every object · locations · passages · contents · catalog hints · light · checks · templates · sources and
 guesses
 
 ## Files
@@ -204,6 +204,50 @@ Cases that come up often:
 
 - **Six tombs, one of them empty**: one fixture each when they differ or stand apart on the map, else
   one fixture that says so. Do not choose which one is empty: say so in `check`.
+
+## Catalog hints, clean names, rarity
+
+Where the source makes it clear, tell a host which standard entry each thing is, so it need not guess
+from the display name. A hint is `catalog: <system>:<slug>`: the system of the source (`dnd5e` for D&D
+5e and 2024, otherwise a short name of its own), then the official English name as a slug (lowercase,
+hyphens), even when the world is in another language.
+
+- **Creatures** in a mob (`creatures[].catalog`), **NPCs with a stat block** (`npc.catalog`) and **items**
+  (`items[].catalog`, `offers[].catalog`) that are standard rules entries: `dnd5e:werewolf`,
+  `dnd5e:commoner`, `dnd5e:plate-armor`.
+- **The name is the name only**: never the profile or hit points in brackets. "Kiril" or "Loup-garou"
+  with `dnd5e:werewolf`, not "Loup-garou (Kiril, 90 pv)"; "Domestique" with `dnd5e:commoner`. Hit points
+  that differ from the stat block go in `ext.<system>.hp` (a number). `build` warns about a name with
+  brackets holding a number and `hp` or `pv`.
+- **A magic item built on a generic entry**: the generic entry is the `catalog`, and the base item or
+  the spell goes in `ext`, in English, lowercase: "Harnois +2" is `dnd5e:armor-plus-2` with
+  `ext.dnd5e.base: plate armor`; a +2 two-handed sword is `dnd5e:weapon-plus-2`, base `greatsword`; a +1
+  sling bullet is `dnd5e:ammunition-plus-1`, base `sling bullets`; a spell scroll is
+  `dnd5e:spell-scroll` with `ext.dnd5e.spell: fireball`.
+- **`rarity`** on every magic item, and on no mundane one: a host reads an item with no rarity as an
+  ordinary object. Use the source's rarity, else the generic entry's, else your best estimate. A
+  "magic" gem or ewer still needs one. `build` warns about a generic entry, base or spell with no rarity.
+- **Special to the adventure** (a unique artifact, a creature with no standard stat block): use the
+  adventure as the prefix, a short slug of its title kept the same all through the world
+  (`cos:icon-of-ravenloft`), so a host knows there is no standard entry to look for. Leave `catalog` out
+  when you cannot tell.
+
+`build` counts the creatures, NPCs and items with no `catalog`: a nudge, as a plain NPC or a rope needs none.
+
+```yaml
+- id: cave-werewolf
+  type: mob
+  name: Kiril
+  creatures: [{ name: Kiril, catalog: "dnd5e:werewolf", ext: { dnd5e: { hp: 90 } } }]
+  contents:
+    - id: cave-kiril-loot
+      type: loot
+      items:
+        - { name: Plate armor +2, catalog: "dnd5e:armor-plus-2", rarity: rare, ext: { dnd5e: { base: plate armor } } }
+        - { name: Scroll of fireball, catalog: "dnd5e:spell-scroll", rarity: rare, ext: { dnd5e: { spell: fireball } } }
+        - { name: Rope, quantity: 1 }                                  # mundane: no rarity
+        - { name: Icon of Ravenloft, catalog: "cos:icon-of-ravenloft", rarity: artifact }
+```
 
 ## Light
 

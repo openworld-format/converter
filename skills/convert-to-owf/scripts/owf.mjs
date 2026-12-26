@@ -51,6 +51,8 @@ function runBuild([dir], o) {
   list("ERRORS", r.errors);
   list("Warnings", r.warnings);
   if (r.longNotes) console.log(`\nNotes over ${NOTE_LIMIT} characters: ${r.longNotes}. Shorten them before delivering.`);
+  const m = r.noCatalog;
+  if (m && m.creatures + m.npcs + m.items) console.log(`\nWithout a catalog hint: ${m.creatures} creatures, ${m.npcs} NPCs, ${m.items} items (first: ${m.first.join(", ")}). Add one where the source names a stat block or a standard item.`);
   list("Notes", r.notes);
   list("To check (ext.converter.check)", r.checks.map((c) => `${c.name} [${c.id}]${c.source ? ` (${c.source})` : ""}: ${c.check}`));
   if (r.world) console.log(`\n${count(r.world)}`);
