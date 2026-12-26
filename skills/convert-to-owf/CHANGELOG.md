@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 — 2026-12-26
+
+No change to the format.
+
+- **Catalog hints, clean names, rarity**: the skill now tells the model to write `catalog` (`<catalog>:<English name as a slug>`, e.g. `dnd5e:werewolf`) on every creature of a mob, every NPC with a stat block and every standard item or offer; to keep profiles and hit points out of names (hit points that differ go in `ext.<system>.hp`); to write magic items built on a generic entry as that entry with the base item or spell in `ext` (`dnd5e:armor-plus-2` with `base: plate armor`, `dnd5e:spell-scroll` with `spell: fireball`); to give every magic item a `rarity` and no mundane one; and to mark what is special to the adventure with its own prefix (`tgt:icon-of-dawn`). `references/objects.md` has the rules and an example.
+- `build` warns for each name with a profile in brackets (a number and `hp` or `pv`), and for each loot item (offers have no `rarity`) with no `rarity` that is on a generic entry, has a base or a spell, or has a name saying it is magic (`+1`, or a word such as magic, magique, mágica, magisch, magiczny). It counts the creatures, NPCs and items with no `catalog` (`noCatalog`), and `owf` prints that count with the first names.
+
 ## 0.3.0 — 2026-12-26
 
 No change to the format.

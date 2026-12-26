@@ -17,9 +17,9 @@ conversions go wrong. Say which cells each room covers, and `build` cuts the sha
 
 ## Setup
 
-The tools are the npm package `openworld-converter`, used at exactly one version, 0.3.0. They need
+The tools are the npm package `openworld-converter`, used at exactly one version, 0.4.0. They need
 Node 20 or later. Every command below is the whole call, `npx --yes --ignore-scripts
-openworld-converter@0.3.0 <command> …`: type it in full each time (the shell keeps nothing between
+openworld-converter@0.4.0 <command> …`: type it in full each time (the shell keeps nothing between
 commands; there is no `owf` command), and never change the version, which is the one these
 instructions were written for. The first call downloads the package and
 the packages it depends on into npm's cache; later calls use the cache.
@@ -97,18 +97,25 @@ source's paragraphs: paraphrase and summarise. Details go in their objects (`npc
 `trap`, `event`, `clue`, `document`), and what the players perceive goes in `description`. `build`
 warns about every note over 500 characters, with its id; shorten those before delivering.
 
+Where the source makes it clear, write a `catalog` hint (`dnd5e:werewolf`) on every creature of a mob,
+every NPC with a stat block and every standard item, and keep the name clean: "Mara", never "Mara
+(werewolf, 90 pv)" (different hit points go in `ext.dnd5e.hp`). Magic items get a `rarity`, mundane ones
+none; ones built on a generic entry name it, with the base item or spell in `ext`. Things special to
+the adventure get its prefix (`tgt:icon-of-dawn`). `references/objects.md` has the forms and an
+example. `build` counts what has no hint and warns about the rest.
+
 For a source of more than about 40 places, finish the skeleton first, then give each chapter to a
 subagent if you have them, with the list of ids, `references/objects.md`, and its pages.
 
 ### 5. Build, look, repair
 
 ```bash
-npx --yes --ignore-scripts openworld-converter@0.3.0 build <draft> --out <name>.owf
-npx --yes --ignore-scripts openworld-converter@0.3.0 draw <name>.owf --draft <draft> --out <draft>/drawn
+npx --yes --ignore-scripts openworld-converter@0.4.0 build <draft> --out <name>.owf
+npx --yes --ignore-scripts openworld-converter@0.4.0 draw <name>.owf --draft <draft> --out <draft>/drawn
 ```
 
 `build` names each error with its file; correct the draft and build again until it writes the file.
-Read its warnings and notes too (a note over 500 characters is a warning): a room in two pieces is usually a misread cell.
+Read its warnings and notes too (a note over 500 characters, a profile in a name, or a magic item with no rarity is a warning; it also counts what has no catalog hint): a room in two pieces is usually a misread cell.
 
 Then look at every picture `draw` made, beside its source, room by room: does each outline sit on
 its room, is every door of the original there and in the right wall, is anything missing? Zoom in
@@ -120,7 +127,7 @@ Last, go down `inventory.md` and tick off every line.
 Deliver the `.owf` file, and say how to open it: https://openworld.observer/world, then "Open a
 file". In the message, briefly:
 
-- what is in it: places, maps, creatures, people;
+- what is in it: places, maps, creatures, people, and how many creatures, NPCs and items have no catalog hint;
 - what is left for them to decide, then what to check: the guesses and whatever could not be read,
   each with its place and page. `build` lists them for you from the `ext.converter.check` notes (see
   `references/objects.md`); lead with those that would matter at the table, and group the small ones;
