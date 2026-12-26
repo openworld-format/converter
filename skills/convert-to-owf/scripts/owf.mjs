@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { build, NOTE_LIMIT, NOTE_WARNING } from "./lib/build.mjs";
+import { build, NOTE_LIMIT } from "./lib/build.mjs";
 import { drawMap, mapsOf, read } from "./lib/draw.mjs";
 import { outputPath } from "./lib/output.mjs";
 import { ruler } from "./lib/picture.mjs";
@@ -50,8 +50,7 @@ function runBuild([dir], o) {
   const r = build(dir);
   list("ERRORS", r.errors);
   list("Warnings", r.warnings);
-  const long = r.warnings.filter((w) => NOTE_WARNING.test(w)).length;
-  if (long) console.log(`\nNotes over ${NOTE_LIMIT} characters: ${long}. Shorten them before delivering.`);
+  if (r.longNotes) console.log(`\nNotes over ${NOTE_LIMIT} characters: ${r.longNotes}. Shorten them before delivering.`);
   list("Notes", r.notes);
   list("To check (ext.converter.check)", r.checks.map((c) => `${c.name} [${c.id}]${c.source ? ` (${c.source})` : ""}: ${c.check}`));
   if (r.world) console.log(`\n${count(r.world)}`);
