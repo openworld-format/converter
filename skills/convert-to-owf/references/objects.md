@@ -232,7 +232,7 @@ as the spec says (`dnd5e` or `dnd5e-2024`), and `ext` uses the namespace of the 
   with no rarity that has a generic entry, a base or a spell, or a name with `+1` or a word for magic.
 - **Special to the adventure** (a unique artifact, a creature with no standard stat block): use the
   adventure as the prefix, a short slug of its title kept the same all through the world
-  (`cos:icon-of-ravenloft`), so a host knows there is no standard entry to look for. Leave `catalog` out
+  (`tgt:icon-of-dawn`), so a host knows there is no standard entry to look for. Leave `catalog` out
   when you cannot tell.
 
 `build` counts the creatures, NPCs and items with no `catalog`: a nudge, as a plain NPC or a rope needs none.
