@@ -1,6 +1,6 @@
 # OWF objects
 
-What a draft's YAML files may hold (OWF 0.16). The full specification:
+What a draft's YAML files may hold (OWF 0.19). The full specification:
 https://github.com/openworld-format/spec/blob/main/SPEC.md
 
 Contents: files · every object · locations · passages · contents · catalog hints · light · checks · templates · sources and
@@ -12,7 +12,7 @@ guesses
 
 ```yaml
 format: openworld
-version: "0.16"
+version: "0.19"
 world:
   title: The Cave of the Unknown
   system: dnd5e              # or another name; leave out if none
@@ -69,7 +69,7 @@ parent: cave                 # the location it is in
 | `ground` | `grassland`, `farmland`, `heath`, `scrub`, `forest`, `hills`, `mountains`, `marsh`, `desert`, `snow`, `water`, `paved`, `difficult`, `shallow-water`, `deep-water`, `impassable` |
 | `site` | an icon on its parent's map: `village`, `town`, `city`, `castle`, `tower`, `temple`, `ruin`, `cave`, `mine`, `camp`, `farm`, `port` |
 | `group` | `true` for a named whole made of parts (a forest over many hexes) |
-| `light` | `bright`, `dim`, `dark`, `daylight`; inherited by the places inside (see "Light") |
+| `light` | `bright`, `dim`, `dark`, `daylight`, or `{ day?, night? }` (from 0.19); inherited by the places inside (see "Light") |
 | `conditions` | list: `["ankle-deep water", fog]`; never darkness, which is `light` |
 | `grid`, `orientation` | `{ size: 5, unit: ft }`, `{ up: n }`; inherited. All rooms of one map share their parent's |
 
@@ -321,6 +321,11 @@ light: dark
   an open region or village by day is `daylight`; a glowing fungus grotto is `dim`. A dungeon whose
   text never mentions light stays without `light`, with a `check` on its root saying so. A world with
   no `light` at all is fine. Darkness is never written in `conditions`.
+- Lit by day only is just `daylight` (bright by day, dark by night). The object form
+  `light: { day, night }` (OWF 0.19) is for halves that differ from `daylight` or from what the place
+  inherits, and each half is inherited on its own: a tavern `{ night: dim }` in a `daylight` vale is
+  bright by day (from the vale) and dim at night; a place lit only at night is `{ day: dark, night: dim }`.
+  Write it only when the source says so.
 - **Sources** are objects: a fixture for what stays (a fireplace, a wall lamp, a brazier), a loot for
   what the party may carry off (a lantern on a hook, a torch in a sconce that can be taken). Give one
   only when the text gives it; do not add lamps to make a room look lived in.

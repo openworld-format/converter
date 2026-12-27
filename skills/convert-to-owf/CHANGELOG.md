@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0 — 2026-12-27
+
+Reads and writes OWF 0.19.
+
+- `build` writes worlds of version 0.19 (the guide's example `world.yaml` says `version: "0.19"`), which the new validator accepts with no warning. A draft that declares an older version still builds, and the validator's warning that it implements 0.19 is shown among the warnings, as the others are.
+- The guide names OWF 0.19 and says that the converter writes prose and leaves the runnable structure of 0.19 (reactions, conditions, actions, `on`, `knows` and `may`, `variants`) to authors and the editor. `references/objects.md` ("Light") explains `light: { day, night }` (halves that differ from `daylight` or from what the place inherits, each inherited on its own; lit by day only is just `daylight`).
+- Depends on `openworld-core` 0.16.0 and `openworld-validator` 0.14.1 (were 0.12.0 and 0.10.0), both exact. No change to the scripts was needed.
+- The tests build their drafts at version 0.19.
+
 ## 0.5.0 — 2026-12-27
 
 No change to the format.
