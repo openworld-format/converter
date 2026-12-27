@@ -13,7 +13,7 @@ import { mapSvg, mapsOf } from "../scripts/lib/draw.mjs";
 import { loadPicture, savePng } from "../scripts/lib/picture.mjs";
 
 const CLI = fileURLToPath(new URL("../scripts/owf.mjs", import.meta.url));
-const WORLD = { format: "openworld", version: "0.16", world: { title: "Test", grid: { size: 5, unit: "ft" } } };
+const WORLD = { format: "openworld", version: "0.19", world: { title: "Test", grid: { size: 5, unit: "ft" } } };
 const room = (id, more = {}) => ({ id, type: "location", name: id, parent: "keep", ...more });
 const KEEP = { id: "keep", type: "location", name: "Keep", access: "passages" };
 
@@ -282,7 +282,7 @@ test("before 0.16 a thing gives way to an opening too, and an opening cannot go 
   const more = { "a.yaml": room("hall", { contents: [{ id: "pit", type: "trap" }] }) };
   const r = build(two({ doors: [{ id: "o", a: "hall", b: "cell", nature: "opening", at: "3,2 right" }], marks: [{ id: "pit", at: "3,2" }] }, more, { ...WORLD, version: "0.15" }));
   assert.deepEqual(get(r, "hall").legend, { A: "o" });
-  assert.deepEqual([r.errors, r.warnings, r.notes.length], [[], ["version 0.15: this checker implements 0.16"], 1]);
+  assert.deepEqual([r.errors, r.warnings, r.notes.length], [[], ["version 0.15: this checker implements 0.19"], 1]);
   assert.match(build(two({ doors: [{ id: "o", a: "hall", b: "cell", nature: "opening", side_a: { direction: "down" } }] })).errors.join(), /make its nature "shaft"/);
 });
 

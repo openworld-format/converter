@@ -1,6 +1,6 @@
 # OWF objects
 
-What a draft's YAML files may hold (OWF 0.16). The full specification:
+What a draft's YAML files may hold (OWF 0.19). The full specification:
 https://github.com/openworld-format/spec/blob/main/SPEC.md
 
 Contents: files · every object · locations · passages · contents · catalog hints · light · checks · templates · sources and
@@ -12,7 +12,7 @@ guesses
 
 ```yaml
 format: openworld
-version: "0.16"
+version: "0.19"
 world:
   title: The Cave of the Unknown
   system: dnd5e              # or another name; leave out if none
@@ -321,6 +321,9 @@ light: dark
   an open region or village by day is `daylight`; a glowing fungus grotto is `dim`. A dungeon whose
   text never mentions light stays without `light`, with a `check` on its root saying so. A world with
   no `light` at all is fine. Darkness is never written in `conditions`.
+- A place lit by day only (a sunlit courtyard whose text says it is dark at night, or the reverse) may
+  say `light: { day: bright, night: dark }` (OWF 0.19); `daylight` is exactly that. Write it only when
+  the source says so.
 - **Sources** are objects: a fixture for what stays (a fireplace, a wall lamp, a brazier), a loot for
   what the party may carry off (a lantern on a hook, a torch in a sconce that can be taken). Give one
   only when the text gives it; do not add lamps to make a room look lived in.
