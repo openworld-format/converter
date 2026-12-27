@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased (0.5.0)
+
+No change to the format.
+
+- **`ext.dnd5e` keys on traps**: the guide (`references/objects.md`, "D&D 5e data in `ext.dnd5e`") now defines the keys the converter writes in a D&D 5e world, so a host can apply a trap's damage and conditions directly: `damage` (`"4d10 bludgeoning"`, or a list), `on_save` (`half` or `none`), `condition` (a 5e condition, or a list) and `ability` (`str` to `cha`; the DC stays in `save`), with `hp` on creatures and NPCs as before. They are written only when the source gives them, and the prose `effect` stays. `SKILL.md` points to the section.
+- `build` warns (not an error) for a trap's `ext.dnd5e` with an unknown key, a `damage` that is not `<NdM[+K]> <type>` with a known damage type, an unknown `condition`, an `ability` outside the six, or an `on_save` other than `half` or `none`.
+
 ## 0.4.0 — 2026-12-26
 
 No change to the format.

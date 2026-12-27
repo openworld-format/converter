@@ -97,6 +97,10 @@ source's paragraphs: paraphrase and summarise. Details go in their objects (`npc
 `trap`, `event`, `clue`, `document`), and what the players perceive goes in `description`. `build`
 warns about every note over 500 characters, with its id; shorten those before delivering.
 
+In a D&D 5e world, give a trap's damage, save ability and condition as `ext.dnd5e` keys when the
+source states them (`damage`, `on_save`, `condition`, `ability`): `references/objects.md`, "D&D 5e data
+in `ext.dnd5e`", has the keys. The prose `effect` stays, and no number is invented.
+
 Where the source makes it clear, write a `catalog` hint (`dnd5e:werewolf`) on every creature of a mob,
 every NPC with a stat block and every standard item, and keep the name clean: "Mara", never "Mara
 (werewolf, 90 pv)" (different hit points go in `ext.dnd5e.hp`). Magic items get a `rarity`, mundane ones

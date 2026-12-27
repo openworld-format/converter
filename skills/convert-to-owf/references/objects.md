@@ -257,6 +257,44 @@ as the spec says (`dnd5e` or `dnd5e-2024`), and `ext` uses the namespace of the 
   ext: { dnd5e: { hp: 90 } }                                           # differs from the stat block
 ```
 
+## D&D 5e data in `ext.dnd5e`
+
+The format leaves the keys inside `ext.<system>` to whoever writes them, so this is where the
+converter defines them. In a world whose `system` is `dnd5e` (2014 or 2024), write these keys, always
+the same ones, so a host can apply a trap's damage and conditions without reading the prose.
+
+| On | Key | Value |
+| --- | --- | --- |
+| `trap` | `damage` | `"<dice> <type>"` such as `"2d10 bludgeoning"`, or a list of such strings for mixed damage. Type in English, lowercase: acid, bludgeoning, cold, fire, force, lightning, necrotic, piercing, poison, psychic, radiant, slashing, thunder |
+| `trap` | `on_save` | `half` or `none`: what a passed save does to the damage. Leave it out when there is no save |
+| `trap` | `condition` | a 5e condition in English, lowercase, or a list: blinded, charmed, deafened, exhaustion, frightened, grappled, incapacitated, invisible, paralyzed, petrified, poisoned, prone, restrained, stunned, unconscious |
+| `trap` | `ability` | the ability of the save: `str`, `dex`, `con`, `int`, `wis` or `cha` |
+| `mob` creature, `npc` | `hp` | a number, when it differs from the stat block |
+
+`damage`, `on_save` and `condition` describe what happens when the trap goes off and the save, if any,
+fails. The DC stays in the format's own `save: { skill, dc }` (the skill in the world's language), so a
+host reads the DC there and the ability here. Write these keys only when the source gives them; never
+invent a number, a type or a condition. The prose `effect` stays as it is.
+
+```yaml
+- id: vault-block
+  type: trap
+  trigger: lifting the idol
+  effect: A block falls from the ceiling.
+  save: { skill: Dexterity, dc: 15 }
+  ext: { dnd5e: { damage: "4d10 bludgeoning", on_save: half, ability: dex } }
+- id: vault-needle
+  type: trap
+  trigger: opening the lock
+  effect: A needle pricks the thief; the poison works.
+  save: { skill: Constitution, dc: 12 }
+  ext: { dnd5e: { condition: poisoned, ability: con, on_save: none } }
+```
+
+`build` warns (it is not an error) about a trap's `ext.dnd5e` with another key, a `damage` that is not
+`<NdM[+K]> <type>` with a known type, an unknown `condition`, an `ability` outside the six, or an
+`on_save` other than `half` or `none`.
+
 ## Light
 
 `light` on a location says how lit the place is, whatever the party brings: `bright`, `dim`, `dark`
