@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
 import { readWorld } from "openworld-core";
-import { build, catalogHints, NOTE_LIMIT } from "../scripts/lib/build.mjs";
+import { build, catalogHints, NOTE_LIMIT, trapKeys } from "../scripts/lib/build.mjs";
 import { cellList, parseCells } from "../scripts/lib/cells.mjs";
 import { mapSvg, mapsOf } from "../scripts/lib/draw.mjs";
 import { loadPicture, savePng } from "../scripts/lib/picture.mjs";
@@ -434,4 +434,49 @@ test("the package ships its tools, README and licence, and its first released ch
   assert.equal(fs.readFileSync(HERE("LICENSE"), "utf8"), fs.readFileSync(HERE("../../LICENSE"), "utf8"));
   assert.equal(/^## (\d+\.\d+\.\d+)(?!\d| — unreleased)/m.exec(fs.readFileSync(HERE("CHANGELOG.md"), "utf8"))?.[1], pkg.version);
   for (const bin of Object.values(pkg.bin)) assert.ok(fs.existsSync(HERE(bin)), bin);
+});
+
+test("a trap's ext.dnd5e: right keys pass, odd ones are warned, wrong types do not crash", () => {
+  const trap = (id, dnd5e, type = "trap") => ({ id, type, ext: { dnd5e } });
+  const saved = (t) => ({ ...t, save: { skill: "Dexterity", dc: 15 } });
+  const ok = [
+    saved(trap("t-block", { damage: "4d10 bludgeoning", on_save: "half", ability: "dex" })),
+    saved(trap("t-needle", { condition: "poisoned", ability: "con", on_save: "none" })),
+    trap("t-mixed", { damage: ["2d6 fire", "1d6-1 piercing", "1d4+2 acid"], condition: ["prone", "restrained"] }),
+    { id: "t-2024", type: "trap", save: { skill: "Dex", dc: 12 }, ext: { "dnd5e-2024": { damage: "1d8 cold", on_save: "half" } } },
+    { id: "t-bare", type: "trap" },
+    { id: "t-other", type: "trap", ext: { bfrpg: { damage: "1d6" } } },
+    trap("not-a-trap", { damage: "lots" }, "fixture"),
+  ];
+  assert.deepEqual(trapKeys({ objects: ok }), []);
+  const odd = (dnd5e) => trapKeys({ objects: [trap("t", dnd5e)] });
+  assert.match(odd({ hp: 12 })[0], /^t: ext\.dnd5e\.hp is not a known key on a trap/);
+  assert.match(odd({ on_save: "half" })[0], /on_save is given, but the trap has no save/);
+  assert.match(trapKeys({ objects: [{ id: "u", type: "trap", save: { dc: 1 }, ext: { "dnd5e-2024": { damage: "lots", dmg: 1 } } }] })[0], /^u: ext\.dnd5e-2024\./);
+  assert.equal(trapKeys({ objects: [{ id: "u", type: "trap", save: { dc: 1 }, ext: { "dnd5e-2024": { damage: "lots", dmg: 1 } } }] }).length, 2);
+  assert.equal(odd({ dmg: "1d6 fire" }).length, 1);
+  assert.match(odd({ dmg: "1d6 fire" })[0], /^t: ext\.dnd5e\.dmg is not a known key/);
+  for (const damage of ["lots", "2d10", "2d10 Fire", "2d10 heat", "d10 fire", "2d10 fire fire", "2d10  fire", 7, [], ["1d4 fire", "oops"], { a: 1 }, null]) assert.match(odd({ damage })[0], /^t: ext\.dnd5e\.damage must be/, JSON.stringify(damage));
+  for (const condition of ["Poisoned", "dazed", 3, [], ["prone", 1], null]) assert.match(odd({ condition })[0], /condition must be/, JSON.stringify(condition));
+  for (const ability of ["Dex", "dexterity", ["dex"], 1, null]) assert.match(odd({ ability })[0], /ability must be/, JSON.stringify(ability));
+  for (const on_save of ["full", "Half", true, null]) assert.match(odd({ on_save })[0], /on_save must be/, JSON.stringify(on_save));
+  for (const bad of ["text", 5, null, [], true]) assert.equal(trapKeys({ objects: [{ id: "t", type: "trap", ext: { dnd5e: bad } }] }).length, 1);
+  assert.deepEqual(trapKeys({ objects: [{ id: "t", type: "trap", ext: "text" }, { id: "u", type: "trap", ext: null }] }), []);
+  assert.equal(odd({ damage: "1d6 fire", ability: "x", on_save: "y", extra: 1 }).length, 3);
+});
+
+test("build reports a trap's odd ext.dnd5e among the warnings", () => {
+  const r = build(draft({ "w.yaml": { id: "vault", type: "location", name: "Vault", contents: [{ id: "vault-trap", type: "trap", trigger: "a step", effect: "A block falls.", ext: { dnd5e: { damage: "lots" } } }] } }));
+  assert.ok(r.warnings.some((w) => w.startsWith("vault-trap: ext.dnd5e.damage must be")), r.warnings.join("\n"));
+});
+
+test("the ext.dnd5e trap examples of the guide are read with no warning", () => {
+  const guide = fs.readFileSync(fileURLToPath(new URL("../references/objects.md", import.meta.url)), "utf8");
+  const section = guide.slice(guide.indexOf("\n## D&D 5e data"), guide.indexOf("\n## Light\n"));
+  const traps = YAML.parse(/```yaml\n([\s\S]*?)```/.exec(section)[1]);
+  assert.equal(traps.length, 2);
+  assert.deepEqual(trapKeys({ objects: traps }), []);
+  const r = build(draft({ "keep.yaml": KEEP, "t1.yaml": { ...traps[0], parent: "keep" }, "t2.yaml": { ...traps[1], parent: "keep" } }));
+  assert.deepEqual(r.errors, []);
+  assert.deepEqual(r.warnings, []);
 });
