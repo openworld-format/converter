@@ -286,6 +286,38 @@ export function catalogHints(world) {
   return { missing, warnings };
 }
 
+/** the keys a trap's ext.dnd5e may carry (references/objects.md, "D&D 5e data in ext.dnd5e") */
+const DAMAGE_TYPES = new Set(["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison", "psychic", "radiant", "slashing", "thunder"]);
+const CONDITIONS = new Set(["blinded", "charmed", "deafened", "exhaustion", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious"]);
+const ABILITIES = new Set(["str", "dex", "con", "int", "wis", "cha"]);
+const TRAP_KEYS = new Set(["damage", "on_save", "condition", "ability", "hp"]);
+/** "2d10 bludgeoning", "1d4+2 poison": dice, one space, a damage type (split on the space, so no pattern is ambiguous) */
+const DICE = /^\d{1,3}d\d{1,3}(?:\+\d{1,3})?$/;
+const validDamage = (v) => {
+  if (typeof v !== "string") return false;
+  const parts = v.split(" ");
+  return parts.length === 2 && DICE.test(parts[0]) && DAMAGE_TYPES.has(parts[1]);
+};
+const eachOf = (v) => (Array.isArray(v) ? v : [v]);
+
+/** a warning for each odd value in a trap's ext.dnd5e: unknown key, damage that is not "<dice> <type>",
+ *  an unknown condition or ability, on_save other than half or none. A value of the wrong type is warned, not read. */
+export function trapKeys(world) {
+  const warnings = [];
+  for (const o of world.objects) {
+    const d = o.type === "trap" && o.ext && typeof o.ext === "object" ? o.ext.dnd5e : undefined;
+    if (d === undefined) continue;
+    if (!d || typeof d !== "object" || Array.isArray(d)) { warnings.push(`${o.id}: ext.dnd5e is not a map of keys`); continue; }
+    const warn = (text) => warnings.push(`${o.id}: ext.dnd5e.${text}`);
+    for (const k of Object.keys(d)) if (!TRAP_KEYS.has(k)) warn(`${k} is not a known key (damage, on_save, condition, ability, hp)`);
+    if ("damage" in d && !(eachOf(d.damage).length > 0 && eachOf(d.damage).every(validDamage))) warn(`damage must be "<NdM[+K]> <damage type>" (English, lowercase), or a list of those`);
+    if ("condition" in d && !(eachOf(d.condition).length > 0 && eachOf(d.condition).every((c) => typeof c === "string" && CONDITIONS.has(c)))) warn("condition must be a 5e condition in English, lowercase, or a list of them");
+    if ("ability" in d && !(typeof d.ability === "string" && ABILITIES.has(d.ability))) warn("ability must be str, dex, con, int, wis or cha");
+    if ("on_save" in d && d.on_save !== "half" && d.on_save !== "none") warn("on_save must be half or none");
+  }
+  return warnings;
+}
+
 /** every guess and source the author noted, for the report */
 function checksOf(world) {
   return world.objects.filter((o) => o.ext?.converter?.check).map((o) => ({ id: o.id, name: o.name ?? o.id, source: o.ext.converter.source, check: o.ext.converter.check }));
@@ -343,6 +375,7 @@ export function build(dir) {
   warnings.push(...long);
   const hints = catalogHints(world);
   warnings.push(...hints.warnings);
+  warnings.push(...trapKeys(world));
   const missing = unplaced(world, plans);
   if (missing.length) notes.push(`on no map, though the places beside them are: ${missing.join(", ")}`);
   return { world, errors: [...new Set(errors)], warnings, longNotes: long.length, noCatalog: hints.missing, notes, checks: checksOf(world), plans };
