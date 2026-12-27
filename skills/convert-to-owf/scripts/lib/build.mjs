@@ -315,7 +315,7 @@ export function trapKeys(world) {
       if (!d || typeof d !== "object" || Array.isArray(d)) { warnings.push(`${o.id}: ext.${ns} is not a map of keys`); continue; }
       const warn = (text) => warnings.push(`${o.id}: ext.${ns}.${text}`);
       for (const k of Object.keys(d)) if (!TRAP_KEYS.has(k)) warn(`${k} is not a known key on a trap (damage, on_save, condition, ability)`);
-      if ("damage" in d && !(eachOf(d.damage).length > 0 && eachOf(d.damage).every(validDamage))) warn(`damage must be "<NdM[+K]> <damage type>" (English, lowercase), or a list of those`);
+      if ("damage" in d && !(eachOf(d.damage).length > 0 && eachOf(d.damage).every(validDamage))) warn(`damage must be "<NdM[+K or -K]> <damage type>" (English, lowercase), or a list of those`);
       if ("condition" in d && !(eachOf(d.condition).length > 0 && eachOf(d.condition).every((c) => typeof c === "string" && CONDITIONS.has(c)))) warn("condition must be a 5e condition in English, lowercase, or a list of them");
       if ("ability" in d && !(typeof d.ability === "string" && ABILITIES.has(d.ability))) warn("ability must be str, dex, con, int, wis or cha");
       if ("on_save" in d && d.on_save !== "half" && d.on_save !== "none") warn("on_save must be half or none");

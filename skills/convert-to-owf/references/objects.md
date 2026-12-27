@@ -268,7 +268,7 @@ same in both, so a host can apply a trap's damage and conditions without reading
 | On | Key | Value |
 | --- | --- | --- |
 | `trap` | `damage` | `"<dice> <type>"` such as `"2d10 bludgeoning"` or `"1d6-1 fire"`, or a list of such strings for mixed damage. Type in English, lowercase: acid, bludgeoning, cold, fire, force, lightning, necrotic, piercing, poison, psychic, radiant, slashing, thunder |
-| `trap` | `on_save` | what a passed save does: `none` (it avoids the damage and the condition) or `half` (half damage, the condition avoided). Leave it out when the trap has no `save` |
+| `trap` | `on_save` | what a passed save does: `none` (it avoids the damage and the condition) or `half` (half damage, the condition avoided). Leave it out when the trap has no `save`. A trap with a `save` and no `on_save` is read as `none` |
 | `trap` | `condition` | a 5e condition in English, lowercase, or a list: blinded, charmed, deafened, exhaustion, frightened, grappled, incapacitated, invisible, paralyzed, petrified, poisoned, prone, restrained, stunned, unconscious |
 | `trap` | `ability` | the ability of the save: `str`, `dex`, `con`, `int`, `wis` or `cha` |
 | `npc`, a creature of a `mob` | `hp` | a number, when it differs from the stat block (creatures and NPCs only, not traps) |
