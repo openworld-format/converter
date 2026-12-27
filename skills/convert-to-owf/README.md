@@ -11,7 +11,7 @@ guess.
 The skill is the instructions in [`SKILL.md`](SKILL.md) and [`references/`](references). Its tools,
 which do the geometry and the checking, are the npm package
 [`openworld-converter`](https://www.npmjs.com/package/openworld-converter), source in
-[`scripts/`](scripts). The skill runs them at one exact version (0.6.0), written in `SKILL.md`.
+[`scripts/`](scripts). The skill runs them at one exact version (0.7.0), written in `SKILL.md`.
 
 ## What it needs
 
@@ -58,7 +58,7 @@ own, and the tools contain no network code.
 **Commands it runs on your machine**, through Claude Code's shell tool, under your permission settings (it asks
 before a command you have not allowed):
 
-- `npx --yes --ignore-scripts openworld-converter@0.6.0 <ruler|build|draw> …`: the tools. `--yes` lets
+- `npx --yes --ignore-scripts openworld-converter@0.7.0 <ruler|build|draw|upgrade> …`: the tools. `--yes` lets
   npx install the package without a question; `--ignore-scripts` means no install script of any package
   runs.
 - Started by the tools themselves, on Linux only and only when Node has no `process.report`: `which
@@ -70,8 +70,8 @@ before a command you have not allowed):
 
 **What the tools do.** `ruler` reads a PNG or JPEG you name and writes a PNG with numbers over it.
 `build` reads the draft folder, checks the world with `openworld-validator` and writes the `.owf` file.
-`draw` reads the `.owf` file, and with `--draft` the pictures its map files name, and writes PNGs. They
-write only `.owf` and `.png` files, only inside the folder they are run in (a path outside it, or a
+`draw` reads the `.owf` file, and with `--draft` the pictures its map files name, and writes PNGs. `upgrade` reads an older `.owf` file, brings it to the current format with `openworld-core` and writes a new draft folder (and, for a very old world, a `-story.yaml` file beside it), never the file itself or an existing folder. They
+write only `.owf`, `.png` and (for `upgrade`) `.yaml` files, only inside the folder they are run in (a path outside it, or a
 link leading out, is refused). Their own code (`scripts/`), and that of `openworld-core`, `openworld-validator` and `yaml`, opens no
 network connection, runs no other program and reads no environment variable. One exception, in the
 loader of `@resvg/resvg-js` (the picture renderer): on Linux, when Node has no `process.report`, it runs
@@ -79,7 +79,7 @@ loader of `@resvg/resvg-js` (the picture renderer): on Linux, when Node has no `
 installed fonts to write the numbers.
 
 **What is downloaded**, from `registry.npmjs.org`, by npx, the first time (afterwards from npm's cache,
-normally `~/.npm/_cacache`): the package `openworld-converter@0.6.0`, and what it depends on. The package pins its direct
+normally `~/.npm/_cacache`): the package `openworld-converter@0.7.0`, and what it depends on. The package pins its direct
 dependencies to exact versions, and what they depend on follows their own ranges: `openworld-core`, `openworld-validator` (which brings its own
 copy of `openworld-core` and `ajv`, `fast-deep-equal`, `fast-uri`, `json-schema-traverse`,
 `require-from-string`), `yaml`, and `@resvg/resvg-js`, and with it the one native renderer for your

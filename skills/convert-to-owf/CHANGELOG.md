@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.0 — 2026-12-27
+
+No change to the format.
+
+- **Updating an existing `.owf`**: new command `owf upgrade <world.owf> [--out <new folder>]`. It runs `upgrade` of `openworld-core` 0.17.0 on the world (same ids; only what the format changed is rewritten), writes the result as a draft folder (`world.yaml`, then `objects/<number>-<type>-<id>.yaml`, numbered in the order of the world's objects, which `build` reads back unchanged; it has no `maps/`, so `build` keeps the floor plans the world has), and never touches the file or writes into a folder that is not empty. It prints the upgrade notes, then the gaps: what `build` warns about, by kind (`catalog-creatures`, `catalog-npcs`, `catalog-items`, `rarity`, `name-profile`, `trap-keys`, `long-notes`, `validator`), one line per object with its id. A story that core takes out of a world before 0.7 is written beside the draft (`<folder>-story.yaml`), never inside it.
+- `SKILL.md` has an "Updating an existing .owf" section (fill only the gaps, keep every id, show a summary before building, build to a new file) and `references/update.md` says what to write for each kind; the description mentions updating a world to a newer format version.
+- `catalogHints` also returns `missing.list` (kind, id, name of each entry without a hint), `profiles` and `rarity` (the warnings of `warnings`, apart). The tools write `.yaml` files only for `upgrade`.
+- Depends on `openworld-core` 0.17.0 (was 0.16.0), exact; `openworld-validator` stays 0.14.1.
+
 ## 0.6.0 — 2026-12-27
 
 Reads and writes OWF 0.19.

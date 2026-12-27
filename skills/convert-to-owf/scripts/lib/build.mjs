@@ -262,17 +262,17 @@ const FIRST_NAMES = 5;
 /** the entries of a loot's items and of a service's offers; only items have a rarity */
 const itemsOf = (o) => [o.type === "loot" ? o.items : [], o.type === "service" ? o.offers : []].flatMap((v) => (Array.isArray(v) ? v : [])).filter((e) => e && typeof e === "object");
 
-/** catalog hints and clean names: { missing: { creatures, npcs, items, first (some names) }, warnings }.
+/** catalog hints and clean names: { missing: { creatures, npcs, items, first (some names), list ({ kind, id, name }) }, warnings, profiles, rarity }.
  *  Missing hints are only counted (a nudge: a mundane item or a plain NPC needs none); a profile in a
  *  name, and a magic item built on a generic entry with no rarity, are warnings of their own. */
 export function catalogHints(world) {
-  const missing = { creatures: 0, npcs: 0, items: 0, first: [] }, warnings = [];
+  const missing = { creatures: 0, npcs: 0, items: 0, first: [], list: [] }, warnings = [], profiles = [], rarity = [];
   // a value of the wrong type is the validator's error to report: here it is skipped, not read
-  const lack = (kind, name, id) => { missing[kind]++; if (missing.first.length < FIRST_NAMES) missing.first.push(typeof name === "string" ? name : id); };
+  const lack = (kind, name, id) => { missing[kind]++; missing.list.push({ kind, id, name: typeof name === "string" ? name : id }); if (missing.first.length < FIRST_NAMES) missing.first.push(typeof name === "string" ? name : id); };
   const list = (v) => (Array.isArray(v) ? v : []).filter((e) => e && typeof e === "object");
   for (const o of world.objects) {
     const named = o.type === "mob" || o.type === "npc" ? [o.name, ...list(o.creatures).map((c) => c.name)] : [];
-    for (const n of named) if (typeof n === "string" && profileInName(n)) warnings.push(`${o.id}: the name "${n}" carries a profile or hit points: keep the name alone, with catalog and ext.<system>.hp`);
+    for (const n of named) if (typeof n === "string" && profileInName(n)) profiles.push(`${o.id}: the name "${n}" carries a profile or hit points: keep the name alone, with catalog and ext.<system>.hp`);
     if (o.type === "npc" && !o.catalog) lack("npcs", o.name, o.id);
     for (const c of o.type === "mob" ? list(o.creatures) : []) if (!c.catalog) lack("creatures", c.name, o.id);
     for (const i of itemsOf(o)) {
@@ -280,10 +280,10 @@ export function catalogHints(world) {
       if (o.type !== "loot") continue;
       const generic = isGeneric(i.catalog) || Object.values(i.ext && typeof i.ext === "object" ? i.ext : {}).some((x) => x && typeof x === "object" && (x.base || x.spell));
       const says = typeof i.name === "string" && saysMagic(i.name);
-      if ((generic || says) && !i.rarity) warnings.push(`${o.id}: ${typeof i.name === "string" ? i.name : "an item"} is magic (${generic ? "generic entry, base or spell" : "its name says so"}) but has no rarity`);
+      if ((generic || says) && !i.rarity) rarity.push(`${o.id}: ${typeof i.name === "string" ? i.name : "an item"} is magic (${generic ? "generic entry, base or spell" : "its name says so"}) but has no rarity`);
     }
   }
-  return { missing, warnings };
+  return { missing, warnings: [...profiles, ...rarity], profiles, rarity };
 }
 
 /** the keys a trap's ext.dnd5e may carry (references/objects.md, "D&D 5e data in ext.dnd5e") */

@@ -6,7 +6,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
-import { readWorld } from "openworld-core";
+import { readWorld, upgrade } from "openworld-core";
 import { build, catalogHints, NOTE_LIMIT, trapKeys } from "../scripts/lib/build.mjs";
 import { cellList, parseCells } from "../scripts/lib/cells.mjs";
 import { mapSvg, mapsOf } from "../scripts/lib/draw.mjs";
@@ -416,6 +416,92 @@ test("a place with light { night: dim } under a daylight parent builds with no e
   assert.deepEqual([r.errors, r.warnings], [[], []]);
 });
 
+/** an .owf of version 0.16 with a mob and an NPC
+ *  with no catalog hint, magic loot with no rarity, a trap with an odd key, and a note over the limit */
+function oldWorld() {
+  const files = { "a.yaml": room("hall", { notes: "z".repeat(NOTE_LIMIT + 5), contents: [
+    { id: "pack", type: "mob", name: "Wolves", creatures: [{ name: "Wolf", count: 2 }] },
+    { id: "ada", type: "npc", name: "Ada" },
+    { id: "hoard", type: "loot", items: [{ name: "Plate +2", catalog: "dnd5e:armor-plus-2" }] },
+    { id: "snare", type: "trap", name: "Snare", ext: { dnd5e: { hp: 5 } } },
+  ] }) };
+  const r = build(two(DOOR, files, { ...WORLD, version: "0.16" }));
+  assert.deepEqual(r.errors, []);
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "owf-old-")));
+  fs.writeFileSync(path.join(dir, "old.owf"), JSON.stringify(r.world));
+  return { dir, world: r.world };
+}
+
+test("upgrade: an older world becomes a draft at 0.19, with its notes and gaps, and the file is untouched", () => {
+  const { dir, world } = oldWorld();
+  const before = fs.readFileSync(path.join(dir, "old.owf"), "utf8");
+  const out = execFileSync(process.execPath, [CLI, "upgrade", "old.owf"], { encoding: "utf8", cwd: dir });
+  assert.match(out, /version 0\.16 -> 0\.19; draft written to old-draft\//);
+  assert.match(out, /Upgrade notes \(\d+\)/);
+  assert.match(out, /catalog-creatures: Creatures with no catalog hint \(1\)\n {2}- pack: Wolf/);
+  assert.match(out, /catalog-npcs: .*\n {2}- ada: Ada/);
+  assert.match(out, /rarity: .*\n {2}- hoard: Plate \+2 is magic/);
+  assert.match(out, /trap-keys: .*\n {2}- snare: ext\.dnd5e\.hp/);
+  assert.match(out, /long-notes: .*\n {2}- hall: notes are 505/);
+  assert.equal(fs.readFileSync(path.join(dir, "old.owf"), "utf8"), before);
+  assert.ok(fs.existsSync(path.join(dir, "old-draft", "world.yaml")));
+  assert.ok(!fs.existsSync(path.join(dir, "old-draft-story.yaml")));
+  const built = execFileSync(process.execPath, [CLI, "build", "old-draft", "--out", "new.owf"], { encoding: "utf8", cwd: dir });
+  assert.match(built, /Written: new\.owf/);
+  const fresh = JSON.parse(fs.readFileSync(path.join(dir, "new.owf"), "utf8"));
+  assert.equal(fresh.version, "0.19");
+  // a world already current has no notes
+  assert.doesNotMatch(execFileSync(process.execPath, [CLI, "upgrade", "new.owf"], { encoding: "utf8", cwd: dir }), /Upgrade notes/);
+  assert.deepEqual(fresh.objects.map((o) => o.id).sort(), world.objects.map((o) => o.id).sort());
+  assert.equal(fresh.objects.find((o) => o.id === "hall").shape, world.objects.find((o) => o.id === "hall").shape);
+});
+
+test("upgrade: the draft builds back to the upgraded world, every field and every object in its order", () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "owf-round-")));
+  const old = { format: "openworld", version: "0.16", world: { title: "Round", grid: { size: 5, unit: "ft" } }, objects: [
+    { id: "keep", type: "location", name: "Keep", access: "passages" },
+    { id: "zed", type: "location", name: "Zed", parent: "keep", origin: { x: 1, y: 1 }, shape: "  A  \n . . \n   \n", legend: { A: ["d1", "d2"] }, ext: { x: { n: [1, { y: "z" }] } } },
+    { id: "alpha", type: "location", name: "Alpha", parent: "keep", notes: "line one\nline two  " },
+    { id: "tpl", type: "location", name: "Template", template: true, parent: "keep" },
+    { id: "inst", type: "location", name: "Instance", parent: "keep", from: "tpl" },
+    { id: "mid", type: "location", name: "Mid", parent: "keep" },
+  ] };
+  fs.writeFileSync(path.join(dir, "old.owf"), JSON.stringify(old));
+  execFileSync(process.execPath, [CLI, "upgrade", "old.owf"], { encoding: "utf8", cwd: dir });
+  const rebuilt = build(path.join(dir, "old-draft"));
+  assert.deepEqual(rebuilt.world.objects, upgrade(old).world.objects);
+  assert.deepEqual(rebuilt.world.objects.map((o) => o.id), old.objects.map((o) => o.id));
+});
+
+test("upgrade: a draft folder that exists is not written into, nor one outside the folder", () => {
+  const { dir } = oldWorld();
+  const run = (...a) => spawnSync(process.execPath, [CLI, "upgrade", "old.owf", ...a], { encoding: "utf8", cwd: dir });
+  assert.equal(run().status, 0);
+  const again = run();
+  assert.equal(again.status, 1);
+  assert.match(again.stderr, /old-draft is not empty/);
+  assert.equal(run("--out", "../outside").status, 1);
+});
+
+test("upgrade: the story of a very old world is written beside the draft", () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "owf-story-")));
+  const old = { format: "openworld", version: "0.6", world: { title: "Old", grid: { size: 5, unit: "ft" } }, objects: [{ id: "keep", type: "location", name: "Keep" }, { id: "q", type: "quest", name: "Find it" }] };
+  fs.writeFileSync(path.join(dir, "old.owf"), JSON.stringify(old));
+  const r = spawnSync(process.execPath, [CLI, "upgrade", "old.owf"], { encoding: "utf8", cwd: dir });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /The story of this old world was taken out of it: written to old-draft-story\.yaml/);
+  assert.ok(fs.existsSync(path.join(dir, "old-draft-story.yaml")));
+  assert.ok(!fs.existsSync(path.join(dir, "old-draft", "story.yaml")));
+  // a story file that exists is not overwritten, and nothing else is written either
+  fs.rmSync(path.join(dir, "old-draft"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "old-draft-story.yaml"), "mine\n");
+  const again = spawnSync(process.execPath, [CLI, "upgrade", "old.owf"], { encoding: "utf8", cwd: dir });
+  assert.equal(again.status, 1);
+  assert.match(again.stderr, /old-draft-story\.yaml exists/);
+  assert.equal(fs.readFileSync(path.join(dir, "old-draft-story.yaml"), "utf8"), "mine\n");
+  assert.ok(!fs.existsSync(path.join(dir, "old-draft")));
+});
+
 const HERE = (file) => fileURLToPath(new URL(`../${file}`, import.meta.url));
 
 test("the skill calls the package at its own exact version, and the plugin has the same one", () => {
@@ -433,7 +519,7 @@ test("the skill calls the package at its own exact version, and the plugin has t
   }
   const skill = fs.readFileSync(HERE("SKILL.md"), "utf8");
   assert.ok(skill.includes(call), "SKILL.md gives the whole call");
-  assert.ok(fs.readFileSync(HERE("README.md"), "utf8").includes(`\`${call} <ruler|build|draw>`), "the README names that call");
+  assert.ok(fs.readFileSync(HERE("README.md"), "utf8").includes(`\`${call} <ruler|build|draw|upgrade>`), "the README names that call");
 });
 
 test("the package ships its tools, README and licence, and its first released changelog entry is its version", () => {

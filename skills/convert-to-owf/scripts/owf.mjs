@@ -5,8 +5,9 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { build, NOTE_LIMIT } from "./lib/build.mjs";
 import { drawMap, mapsOf, read } from "./lib/draw.mjs";
-import { outputPath } from "./lib/output.mjs";
+import { newFolder, outputPath } from "./lib/output.mjs";
 import { ruler } from "./lib/picture.mjs";
+import { gaps, storyPath, upgradeWorld, writeDraft, writeStory } from "./lib/upgrade.mjs";
 
 const USAGE = `owf ruler <picture> [--out ruler.png] [--cell 24 | --cell 24,23.5] [--left 0] [--top 0] [--hex] [--crop x1,y1,x2,y2]
     Lays numbers over a source map. Without --cell they are pixels (and so is --crop); with it,
@@ -15,6 +16,9 @@ owf build <draft folder> [--out world.owf]
     Cuts the draft's maps into floor plans, checks the world, writes it when it has no errors.
 owf draw <world.owf> [--draft <draft folder>] [--out folder] [--map name] [--crop x1,y1,x2,y2]
     Draws every map of the world; with --draft, over the pictures its map files name.
+owf upgrade <world.owf> [--out <new draft folder>]
+    Brings an older world to the current format as a draft folder (the file is not touched), and lists
+    what a newer conversion would add: build the draft again to write a new file.
 Results are written only inside the folder the command runs in.`;
 
 const OPTIONS = {
@@ -73,7 +77,22 @@ function runDraw([file], o) {
   }
 }
 
-const COMMANDS = { ruler: runRuler, build: runBuild, draw: runDraw };
+function runUpgrade([file], o) {
+  const old = JSON.parse(fs.readFileSync(file, "utf8"));
+  const { world, notes, story } = upgradeWorld(old);
+  const dir = o.out ?? `${path.basename(file, path.extname(file))}-draft`;
+  const storyFile = story ? storyPath(dir) : null;
+  newFolder(dir);
+  writeDraft(world, dir);
+  console.log(`${file}: version ${old.version ?? "0.1"} -> ${world.version}; draft written to ${dir}/ (${world.objects.length} objects, ids unchanged)`);
+  list("Upgrade notes", notes);
+  if (story) console.log(`\nThe story of this old world was taken out of it: written to ${writeStory(story, storyFile)}. Put back what the current format has room for, by hand.`);
+  const found = gaps(world);
+  console.log(found.length ? "\nGAPS: what a newer conversion would add or correct. Fill only these, from the source." : "\nGAPS: none.");
+  for (const g of found) list(`${g.kind}: ${g.title}`, g.lines);
+}
+
+const COMMANDS = { ruler: runRuler, build: runBuild, draw: runDraw, upgrade: runUpgrade };
 
 try {
   const { values, positionals: [command, ...rest] } = parseArgs({ options: OPTIONS, allowPositionals: true });
