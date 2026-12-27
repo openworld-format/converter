@@ -290,9 +290,11 @@ export function catalogHints(world) {
 const DAMAGE_TYPES = new Set(["acid", "bludgeoning", "cold", "fire", "force", "lightning", "necrotic", "piercing", "poison", "psychic", "radiant", "slashing", "thunder"]);
 const CONDITIONS = new Set(["blinded", "charmed", "deafened", "exhaustion", "frightened", "grappled", "incapacitated", "invisible", "paralyzed", "petrified", "poisoned", "prone", "restrained", "stunned", "unconscious"]);
 const ABILITIES = new Set(["str", "dex", "con", "int", "wis", "cha"]);
-const TRAP_KEYS = new Set(["damage", "on_save", "condition", "ability", "hp"]);
-/** "2d10 bludgeoning", "1d4+2 poison": dice, one space, a damage type (split on the space, so no pattern is ambiguous) */
-const DICE = /^\d{1,3}d\d{1,3}(?:\+\d{1,3})?$/;
+const TRAP_KEYS = new Set(["damage", "on_save", "condition", "ability"]);
+/** the namespace of a 5e world: dnd5e for the 2014 rules, dnd5e-2024 for the 2024 rules (SPEC 16.2) */
+const NAMESPACES = ["dnd5e", "dnd5e-2024"];
+/** "2d10 bludgeoning", "1d4+2 poison", "1d6-1 fire": dice, one space, a damage type (split on the space, so no pattern is ambiguous) */
+const DICE = /^\d{1,3}d\d{1,3}(?:[+-]\d{1,3})?$/;
 const validDamage = (v) => {
   if (typeof v !== "string") return false;
   const parts = v.split(" ");
@@ -300,20 +302,25 @@ const validDamage = (v) => {
 };
 const eachOf = (v) => (Array.isArray(v) ? v : [v]);
 
-/** a warning for each odd value in a trap's ext.dnd5e: unknown key, damage that is not "<dice> <type>",
- *  an unknown condition or ability, on_save other than half or none. A value of the wrong type is warned, not read. */
+/** a warning for each odd value in a trap's ext.dnd5e or ext["dnd5e-2024"]: unknown key (hp is for creatures),
+ *  damage that is not "<dice> <type>", an unknown condition or ability, on_save other than half or none, or
+ *  on_save on a trap with no save. A value of the wrong type is warned, not read. */
 export function trapKeys(world) {
   const warnings = [];
   for (const o of world.objects) {
-    const d = o.type === "trap" && o.ext && typeof o.ext === "object" ? o.ext.dnd5e : undefined;
-    if (d === undefined) continue;
-    if (!d || typeof d !== "object" || Array.isArray(d)) { warnings.push(`${o.id}: ext.dnd5e is not a map of keys`); continue; }
-    const warn = (text) => warnings.push(`${o.id}: ext.dnd5e.${text}`);
-    for (const k of Object.keys(d)) if (!TRAP_KEYS.has(k)) warn(`${k} is not a known key (damage, on_save, condition, ability, hp)`);
-    if ("damage" in d && !(eachOf(d.damage).length > 0 && eachOf(d.damage).every(validDamage))) warn(`damage must be "<NdM[+K]> <damage type>" (English, lowercase), or a list of those`);
-    if ("condition" in d && !(eachOf(d.condition).length > 0 && eachOf(d.condition).every((c) => typeof c === "string" && CONDITIONS.has(c)))) warn("condition must be a 5e condition in English, lowercase, or a list of them");
-    if ("ability" in d && !(typeof d.ability === "string" && ABILITIES.has(d.ability))) warn("ability must be str, dex, con, int, wis or cha");
-    if ("on_save" in d && d.on_save !== "half" && d.on_save !== "none") warn("on_save must be half or none");
+    if (o.type !== "trap" || !o.ext || typeof o.ext !== "object") continue;
+    for (const ns of NAMESPACES) {
+      const d = o.ext[ns];
+      if (d === undefined) continue;
+      if (!d || typeof d !== "object" || Array.isArray(d)) { warnings.push(`${o.id}: ext.${ns} is not a map of keys`); continue; }
+      const warn = (text) => warnings.push(`${o.id}: ext.${ns}.${text}`);
+      for (const k of Object.keys(d)) if (!TRAP_KEYS.has(k)) warn(`${k} is not a known key on a trap (damage, on_save, condition, ability)`);
+      if ("damage" in d && !(eachOf(d.damage).length > 0 && eachOf(d.damage).every(validDamage))) warn(`damage must be "<NdM[+K]> <damage type>" (English, lowercase), or a list of those`);
+      if ("condition" in d && !(eachOf(d.condition).length > 0 && eachOf(d.condition).every((c) => typeof c === "string" && CONDITIONS.has(c)))) warn("condition must be a 5e condition in English, lowercase, or a list of them");
+      if ("ability" in d && !(typeof d.ability === "string" && ABILITIES.has(d.ability))) warn("ability must be str, dex, con, int, wis or cha");
+      if ("on_save" in d && d.on_save !== "half" && d.on_save !== "none") warn("on_save must be half or none");
+      else if ("on_save" in d && !o.save) warn("on_save is given, but the trap has no save");
+    }
   }
   return warnings;
 }

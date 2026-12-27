@@ -438,16 +438,22 @@ test("the package ships its tools, README and licence, and its first released ch
 
 test("a trap's ext.dnd5e: right keys pass, odd ones are warned, wrong types do not crash", () => {
   const trap = (id, dnd5e, type = "trap") => ({ id, type, ext: { dnd5e } });
+  const saved = (t) => ({ ...t, save: { skill: "Dexterity", dc: 15 } });
   const ok = [
-    trap("t-block", { damage: "4d10 bludgeoning", on_save: "half", ability: "dex" }),
-    trap("t-needle", { condition: "poisoned", ability: "con", on_save: "none" }),
-    trap("t-mixed", { damage: ["2d6 fire", "1d4+2 piercing"], condition: ["prone", "restrained"], hp: 12 }),
+    saved(trap("t-block", { damage: "4d10 bludgeoning", on_save: "half", ability: "dex" })),
+    saved(trap("t-needle", { condition: "poisoned", ability: "con", on_save: "none" })),
+    trap("t-mixed", { damage: ["2d6 fire", "1d6-1 piercing", "1d4+2 acid"], condition: ["prone", "restrained"] }),
+    { id: "t-2024", type: "trap", save: { skill: "Dex", dc: 12 }, ext: { "dnd5e-2024": { damage: "1d8 cold", on_save: "half" } } },
     { id: "t-bare", type: "trap" },
     { id: "t-other", type: "trap", ext: { bfrpg: { damage: "1d6" } } },
     trap("not-a-trap", { damage: "lots" }, "fixture"),
   ];
   assert.deepEqual(trapKeys({ objects: ok }), []);
   const odd = (dnd5e) => trapKeys({ objects: [trap("t", dnd5e)] });
+  assert.match(odd({ hp: 12 })[0], /^t: ext\.dnd5e\.hp is not a known key on a trap/);
+  assert.match(odd({ on_save: "half" })[0], /on_save is given, but the trap has no save/);
+  assert.match(trapKeys({ objects: [{ id: "u", type: "trap", save: { dc: 1 }, ext: { "dnd5e-2024": { damage: "lots", dmg: 1 } } }] })[0], /^u: ext\.dnd5e-2024\./);
+  assert.equal(trapKeys({ objects: [{ id: "u", type: "trap", save: { dc: 1 }, ext: { "dnd5e-2024": { damage: "lots", dmg: 1 } } }] }).length, 2);
   assert.equal(odd({ dmg: "1d6 fire" }).length, 1);
   assert.match(odd({ dmg: "1d6 fire" })[0], /^t: ext\.dnd5e\.dmg is not a known key/);
   for (const damage of ["lots", "2d10", "2d10 Fire", "2d10 heat", "d10 fire", "2d10 fire fire", "2d10  fire", 7, [], ["1d4 fire", "oops"], { a: 1 }, null]) assert.match(odd({ damage })[0], /^t: ext\.dnd5e\.damage must be/, JSON.stringify(damage));

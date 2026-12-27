@@ -4,8 +4,8 @@
 
 No change to the format.
 
-- **`ext.dnd5e` keys on traps**: the guide (`references/objects.md`, "D&D 5e data in `ext.dnd5e`") now defines the keys the converter writes in a D&D 5e world, so a host can apply a trap's damage and conditions directly: `damage` (`"4d10 bludgeoning"`, or a list), `on_save` (`half` or `none`), `condition` (a 5e condition, or a list) and `ability` (`str` to `cha`; the DC stays in `save`), with `hp` on creatures and NPCs as before. They are written only when the source gives them, and the prose `effect` stays. `SKILL.md` points to the section.
-- `build` warns (not an error) for a trap's `ext.dnd5e` with an unknown key, a `damage` that is not `<NdM[+K]> <type>` with a known damage type, an unknown `condition`, an `ability` outside the six, or an `on_save` other than `half` or `none`.
+- **5e keys on traps**: the guide (`references/objects.md`, "D&D 5e data in `ext`") now defines the keys the converter writes in a D&D 5e world, under the world's own namespace (`ext.dnd5e` in a `dnd5e` world, `ext.dnd5e-2024` in a `dnd5e-2024` world, as SPEC 16.2 has it), so a host can apply a trap's damage and conditions directly: `damage` (`"4d10 bludgeoning"`, or a list), `on_save` (`none`: a passed save avoids the damage and the condition; `half`: half damage, condition avoided), `condition` (a 5e condition, or a list) and `ability` (`str` to `cha`; the DC stays in `save`). They describe what a failed save does, are written only when the source gives them, and the prose `effect` stays. `hp` stays on creatures and NPCs. `SKILL.md` points to the section.
+- `build` warns (not an error) for a trap's 5e keys with an unknown key (`hp` included), a `damage` that is not `<NdM[+K or -K]> <type>` with a known damage type, an unknown `condition`, an `ability` outside the six, an `on_save` other than `half` or `none`, or an `on_save` on a trap with no `save`.
 
 ## 0.4.0 — 2026-12-26
 

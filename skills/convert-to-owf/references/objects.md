@@ -211,8 +211,8 @@ Where the source makes it clear, tell a host which standard entry each thing is,
 from the display name. A hint is `catalog: <catalog>:<slug>`: a short name for the catalog (`dnd5e` for
 any 5e catalog, 2014 or 2024; another system gets a short name of its own), then the official English
 name as a slug (lowercase, hyphens), even when the world is in another language. `world.system` stays
-as the spec says (`dnd5e` or `dnd5e-2024`), and `ext` uses the namespace of the world's system, except that for 5e worlds of either edition the
-namespace is `dnd5e`.
+as the spec says (`dnd5e` or `dnd5e-2024`), and `ext` uses the namespace of the world's system (`ext.dnd5e` in a `dnd5e` world, `ext.dnd5e-2024`
+in a `dnd5e-2024` world, as SPEC 16.2 has it).
 
 - **Creatures** in a mob (`creatures[].catalog`), **NPCs with a stat block** (`npc.catalog`) and **items**
   (`items[].catalog`, `offers[].catalog`) that are standard rules entries: `dnd5e:werewolf`,
@@ -220,7 +220,7 @@ namespace is `dnd5e`.
 - **The name is the name only**: never the profile or hit points in brackets. "Werewolf" with
   `dnd5e:werewolf`, not "Werewolf (Mara, 90 hp)"; a named person is an `npc` ("Mara", `dnd5e:werewolf`);
   "Servant" with `dnd5e:commoner`. Hit points
-  that differ from the stat block go in `ext.<system>.hp` (a number). `build` warns about a name with
+  that differ from the stat block go in `ext.<namespace>.hp` (a number; the namespace is the world's system). `build` warns about a name with
   brackets holding a number and `hp` or `pv`.
 - **A magic item built on a generic entry**: the generic entry is the `catalog`, and the base item or
   the spell goes in `ext`, in English, lowercase: "Harnois +2" is `dnd5e:armor-plus-2` with
@@ -258,22 +258,23 @@ namespace is `dnd5e`.
   ext: { dnd5e: { hp: 90 } }                                           # differs from the stat block
 ```
 
-## D&D 5e data in `ext.dnd5e`
+## D&D 5e data in `ext`
 
 The format leaves the keys inside `ext.<system>` to whoever writes them, so this is where the
-converter defines them. In a world whose `system` is `dnd5e` or `dnd5e-2024`, the namespace is `dnd5e`
-for both editions: write these keys under `ext.dnd5e`, always the same ones, so a host can apply a trap's damage and conditions without reading the prose.
+converter defines them. The namespace is the world's system, as the spec says: `ext.dnd5e` in a
+`dnd5e` world (2014 rules), `ext.dnd5e-2024` in a `dnd5e-2024` world (2024 rules). The keys are the
+same in both, so a host can apply a trap's damage and conditions without reading the prose.
 
 | On | Key | Value |
 | --- | --- | --- |
-| `trap` | `damage` | `"<dice> <type>"` such as `"2d10 bludgeoning"`, or a list of such strings for mixed damage. Type in English, lowercase: acid, bludgeoning, cold, fire, force, lightning, necrotic, piercing, poison, psychic, radiant, slashing, thunder |
-| `trap` | `on_save` | `half` or `none`: what a passed save does to the damage. Leave it out when there is no save |
+| `trap` | `damage` | `"<dice> <type>"` such as `"2d10 bludgeoning"` or `"1d6-1 fire"`, or a list of such strings for mixed damage. Type in English, lowercase: acid, bludgeoning, cold, fire, force, lightning, necrotic, piercing, poison, psychic, radiant, slashing, thunder |
+| `trap` | `on_save` | what a passed save does: `none` (it avoids the damage and the condition) or `half` (half damage, the condition avoided). Leave it out when the trap has no `save` |
 | `trap` | `condition` | a 5e condition in English, lowercase, or a list: blinded, charmed, deafened, exhaustion, frightened, grappled, incapacitated, invisible, paralyzed, petrified, poisoned, prone, restrained, stunned, unconscious |
 | `trap` | `ability` | the ability of the save: `str`, `dex`, `con`, `int`, `wis` or `cha` |
-| `mob` creature, `npc` | `hp` | a number, when it differs from the stat block |
+| `npc`, a creature of a `mob` | `hp` | a number, when it differs from the stat block (creatures and NPCs only, not traps) |
 
-`damage`, `on_save` and `condition` describe what happens when the trap goes off and the save, if any,
-fails. The DC stays in the format's own `save: { skill, dc }` (the skill in the world's language), so a
+`damage` and `condition` describe what happens when the trap goes off and the save, if any, fails.
+The DC stays in the format's own `save: { skill, dc }` (the skill in the world's language), so a
 host reads the DC there and the ability here. Write these keys only when the source gives them; never
 invent a number, a type or a condition. The prose `effect` stays as it is.
 
@@ -292,9 +293,9 @@ invent a number, a type or a condition. The prose `effect` stays as it is.
   ext: { dnd5e: { condition: poisoned, ability: con, on_save: none } }
 ```
 
-`build` warns (it is not an error) about a trap's `ext.dnd5e` with another key, a `damage` that is not
-`<NdM[+K]> <type>` with a known type, an unknown `condition`, an `ability` outside the six, or an
-`on_save` other than `half` or `none`.
+`build` warns (it is not an error) about a trap's `ext.dnd5e` or `ext.dnd5e-2024` with another key (`hp`
+included), a `damage` that is not `<NdM[+K or -K]> <type>` with a known type, an unknown `condition`, an
+`ability` outside the six, an `on_save` other than `half` or `none`, or an `on_save` on a trap with no `save`.
 
 ## Light
 
