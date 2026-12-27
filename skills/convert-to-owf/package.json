@@ -25,7 +25,7 @@
   },
   "dependencies": {
     "@resvg/resvg-js": "2.6.2",
-    "openworld-core": "0.16.0",
+    "openworld-core": "0.17.0",
     "openworld-validator": "0.14.1",
     "yaml": "2.9.1"
   },
