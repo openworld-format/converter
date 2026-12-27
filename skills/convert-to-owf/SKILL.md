@@ -110,7 +110,8 @@ example. `build` counts what has no hint and warns about the rest.
 
 The converter writes prose, as OWF 0.19 has it, and leaves the runnable structure of 0.19
 (reactions, conditions, actions, `on`, `knows` and `may`, `variants`) to authors and the editor. The
-one exception is `light: { day, night }`, when the source says a place is lit by day only.
+one exception is `light: { day, night }`, when the source gives a place a different light by day and by night
+than the one it inherits (`daylight` already means bright by day, dark by night).
 
 For a source of more than about 40 places, finish the skeleton first, then give each chapter to a
 subagent if you have them, with the list of ids, `references/objects.md`, and its pages.

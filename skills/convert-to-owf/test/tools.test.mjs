@@ -407,6 +407,15 @@ test("the light examples of the guide are read, and light reaches the world as w
   assert.deepEqual(r.errors, []);
 });
 
+test("a place with light { night: dim } under a daylight parent builds with no error or warning", () => {
+  const r = build(draft({
+    "v.yaml": { id: "vale", type: "location", name: "Vale", light: "daylight" },
+    "t.yaml": { id: "tavern", type: "location", name: "Tavern", parent: "vale", light: { night: "dim" } },
+  }));
+  assert.deepEqual(get(r, "tavern").light, { night: "dim" });
+  assert.deepEqual([r.errors, r.warnings], [[], []]);
+});
+
 const HERE = (file) => fileURLToPath(new URL(`../${file}`, import.meta.url));
 
 test("the skill calls the package at its own exact version, and the plugin has the same one", () => {
