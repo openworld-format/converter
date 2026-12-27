@@ -41,20 +41,15 @@ export function gaps(world) {
 
 const safe = (text) => String(text).replace(/[^\w.-]/g, "_");
 
-/** the file of each object: <type>/<id>.yaml, with a number after a name another object has taken */
+/** the file of each object: <number>-<type>-<id>.yaml. The files are read in the order of their paths, so
+ *  the number (padded to the same width) keeps the order of the objects, which carries meaning (SPEC §14). */
 function fileNames(objects) {
-  const taken = new Set();
-  return objects.map((o) => {
-    const base = `${safe(o.type)}/${safe(o.id)}`;
-    let name = `${base}.yaml`;
-    for (let n = 2; taken.has(name); n++) name = `${base}-${n}.yaml`;
-    taken.add(name);
-    return name;
-  });
+  const width = String(objects.length).length;
+  return objects.map((o, i) => `objects/${String(i + 1).padStart(width, "0")}-${safe(o.type)}-${safe(o.id)}.yaml`);
 }
 
-/** writes a world as a draft folder, as `build` reads it: world.yaml, then one file for each object
- *  (a draft with no maps/ keeps the floor plans the objects already have). The folder is new. */
+/** writes a world as a draft folder, as `build` reads it: world.yaml, then one file for each object,
+ *  in order (a draft with no maps/ keeps the floor plans the objects already have). The folder is new. */
 export function writeDraft(world, dir) {
   const write = (file, data) => fs.writeFileSync(outputPath(path.join(dir, file), [".yaml"]), YAML.stringify(data));
   write("world.yaml", { format: world.format, version: world.version, world: world.world });

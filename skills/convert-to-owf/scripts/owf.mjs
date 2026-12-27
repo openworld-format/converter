@@ -83,7 +83,7 @@ function runUpgrade([file], o) {
   const dir = o.out ?? `${path.basename(file, path.extname(file))}-draft`;
   newFolder(dir);
   writeDraft(world, dir);
-  console.log(`${file}: version ${old.version} -> ${world.version}; draft written to ${dir}/ (${world.objects.length} objects, ids unchanged)`);
+  console.log(`${file}: version ${old.version ?? "0.1"} -> ${world.version}; draft written to ${dir}/ (${world.objects.length} objects, ids unchanged)`);
   list("Upgrade notes", notes);
   if (story) console.log(`\nThe story of this old world was taken out of it: written to ${writeStory(story, dir)}. Put back what the current format has room for, by hand.`);
   const found = gaps(world);

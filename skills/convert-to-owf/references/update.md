@@ -1,7 +1,7 @@
 # Updating an existing .owf
 
 `owf upgrade <old>.owf --out <draft>` prints the upgrade notes, then the gaps, one block per kind.
-Each line starts with the id of the object (the file is `<draft>/<type>/<id>.yaml`). The draft keeps
+Each line starts with the id of the object (the file is `<draft>/objects/<number>-<type>-<id>.yaml`; keep the numbers, they hold the order). The draft keeps
 the floor plans the world already has: it has no `maps/`, so `build` does not cut anything again.
 
 | Kind | What it is | What to write |

@@ -6,7 +6,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
-import { readWorld } from "openworld-core";
+import { readWorld, upgrade } from "openworld-core";
 import { build, catalogHints, NOTE_LIMIT, trapKeys } from "../scripts/lib/build.mjs";
 import { cellList, parseCells } from "../scripts/lib/cells.mjs";
 import { mapSvg, mapsOf } from "../scripts/lib/draw.mjs";
@@ -454,6 +454,23 @@ test("upgrade: an older world becomes a draft at 0.19, with its notes and gaps, 
   assert.doesNotMatch(execFileSync(process.execPath, [CLI, "upgrade", "new.owf"], { encoding: "utf8", cwd: dir }), /Upgrade notes/);
   assert.deepEqual(fresh.objects.map((o) => o.id).sort(), world.objects.map((o) => o.id).sort());
   assert.equal(fresh.objects.find((o) => o.id === "hall").shape, world.objects.find((o) => o.id === "hall").shape);
+});
+
+test("upgrade: the draft builds back to the upgraded world, every field and every object in its order", () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "owf-round-")));
+  const old = { format: "openworld", version: "0.16", world: { title: "Round", grid: { size: 5, unit: "ft" } }, objects: [
+    { id: "keep", type: "location", name: "Keep", access: "passages" },
+    { id: "zed", type: "location", name: "Zed", parent: "keep", origin: { x: 1, y: 1 }, shape: "  A  \n . . \n   \n", legend: { A: ["d1", "d2"] }, ext: { x: { n: [1, { y: "z" }] } } },
+    { id: "alpha", type: "location", name: "Alpha", parent: "keep", notes: "line one\nline two  " },
+    { id: "tpl", type: "location", name: "Template", template: true, parent: "keep" },
+    { id: "inst", type: "location", name: "Instance", parent: "keep", from: "tpl" },
+    { id: "mid", type: "location", name: "Mid", parent: "keep" },
+  ] };
+  fs.writeFileSync(path.join(dir, "old.owf"), JSON.stringify(old));
+  execFileSync(process.execPath, [CLI, "upgrade", "old.owf"], { encoding: "utf8", cwd: dir });
+  const rebuilt = build(path.join(dir, "old-draft"));
+  assert.deepEqual(rebuilt.world.objects, upgrade(old).world.objects);
+  assert.deepEqual(rebuilt.world.objects.map((o) => o.id), old.objects.map((o) => o.id));
 });
 
 test("upgrade: a draft folder that exists is not written into, nor one outside the folder", () => {
