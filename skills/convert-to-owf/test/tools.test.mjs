@@ -492,6 +492,14 @@ test("upgrade: the story of a very old world is written beside the draft", () =>
   assert.match(r.stdout, /The story of this old world was taken out of it: written to old-draft-story\.yaml/);
   assert.ok(fs.existsSync(path.join(dir, "old-draft-story.yaml")));
   assert.ok(!fs.existsSync(path.join(dir, "old-draft", "story.yaml")));
+  // a story file that exists is not overwritten, and nothing else is written either
+  fs.rmSync(path.join(dir, "old-draft"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "old-draft-story.yaml"), "mine\n");
+  const again = spawnSync(process.execPath, [CLI, "upgrade", "old.owf"], { encoding: "utf8", cwd: dir });
+  assert.equal(again.status, 1);
+  assert.match(again.stderr, /old-draft-story\.yaml exists/);
+  assert.equal(fs.readFileSync(path.join(dir, "old-draft-story.yaml"), "utf8"), "mine\n");
+  assert.ok(!fs.existsSync(path.join(dir, "old-draft")));
 });
 
 const HERE = (file) => fileURLToPath(new URL(`../${file}`, import.meta.url));

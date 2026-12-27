@@ -57,9 +57,17 @@ export function writeDraft(world, dir) {
   world.objects.forEach((o, i) => write(names[i], o));
 }
 
-/** the story core took out of a very old world, beside the draft (never inside it, where `build` would read it) */
-export function writeStory(story, dir) {
+/** where the story core took out of a very old world goes: beside the draft (never inside it, where
+ *  `build` would read it). Throws when a file is there already, so nothing is overwritten. */
+export function storyPath(dir) {
   const file = `${dir.replace(/[/\\]+$/, "")}-story.yaml`;
-  fs.writeFileSync(outputPath(file, [".yaml"]), YAML.stringify(story));
+  const full = outputPath(file, [".yaml"]);
+  if (fs.lstatSync(full, { throwIfNoEntry: false })) throw new Error(`${file} exists: name a new folder with --out`);
+  return file;
+}
+
+/** writes the story to the file storyPath gave; the file must still not exist */
+export function writeStory(story, file) {
+  fs.writeFileSync(outputPath(file, [".yaml"]), YAML.stringify(story), { flag: "wx" });
   return file;
 }
