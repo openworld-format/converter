@@ -1,6 +1,6 @@
 ---
 name: convert-to-owf
-description: Turns any source into an OpenWorld Format (OWF) world for tabletop role-playing games - a PDF adventure or module, scanned pages, a hand-drawn or printed map, a photo of a sketch, session notes, a wiki export, or just a description typed in the chat - and delivers one checked .owf file with floor plans, doors, creatures, treasure, traps and clues. Use this skill whenever someone wants to convert, import, digitise or transcribe a dungeon, adventure, module, map, town, region or campaign into OWF, OpenWorld, openworld.observer or an .owf file, and also when they hand over a map or an adventure and want something they can walk through, play from, or open in the OpenWorld viewer, even if they never say "OWF".
+description: Turns any source into an OpenWorld Format (OWF) world for tabletop role-playing games - a PDF adventure or module, scanned pages, a hand-drawn or printed map, a photo of a sketch, session notes, a wiki export, or just a description typed in the chat - and delivers one checked .owf file with floor plans, doors, creatures, treasure, traps and clues. Also updates an existing .owf: upgrades a world made for an older format version to the current one and fills what newer versions of this skill write and the old file lacks. Use this skill whenever someone wants to convert, import, digitise or transcribe a dungeon, adventure, module, map, town, region or campaign into OWF, OpenWorld, openworld.observer or an .owf file, and also when they hand over a map or an adventure and want something they can walk through, play from, or open in the OpenWorld viewer, even if they never say "OWF".
 ---
 
 # Convert to OWF
@@ -26,6 +26,27 @@ the packages it depends on into npm's cache; later calls use the cache.
 
 Work in a new folder next to where the result should go (`<name>-draft/`), never inside the skill. Run the
 tools from the folder that holds it: they write only inside the folder they are run in.
+
+## Updating an existing .owf
+
+When the person gives you an `.owf` file (and maybe the source it came from) to bring up to date, do
+not convert again from scratch: the ids in it are pointed at by play files and games. Run
+
+```bash
+npx --yes --ignore-scripts openworld-converter@0.6.0 upgrade <old>.owf --out <name>-draft
+```
+
+It never touches the file. It writes a draft folder at the current version (`openworld-core`'s
+`upgrade`: same ids, only what the format changed is rewritten), prints the upgrade notes, and lists
+the gaps: what `build` would warn about, by kind, each with the id of the object. Then:
+
+- fill only the gaps, from the source, reading only the pages of those objects; with no source,
+  fill what the world itself gives you (a rarity, a catalog hint for a plain `Longsword`) and leave the rest;
+- keep every id; change nothing else, as authors may have edited by hand. Add; do not rewrite;
+- before building, show the person a short summary of what you will add or correct, by kind;
+- build to a new file (`build <name>-draft --out <name>-0.19.owf`) and keep the old one.
+
+`references/update.md` has the kinds of gap and what to do with each.
 
 ## What to be faithful to
 
