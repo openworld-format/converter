@@ -211,7 +211,8 @@ Where the source makes it clear, tell a host which standard entry each thing is,
 from the display name. A hint is `catalog: <catalog>:<slug>`: a short name for the catalog (`dnd5e` for
 any 5e catalog, 2014 or 2024; another system gets a short name of its own), then the official English
 name as a slug (lowercase, hyphens), even when the world is in another language. `world.system` stays
-as the spec says (`dnd5e` or `dnd5e-2024`), and `ext` uses the namespace of the world's system.
+as the spec says (`dnd5e` or `dnd5e-2024`), and `ext` uses the namespace of the world's system, except that for 5e worlds of either edition the
+namespace is `dnd5e`.
 
 - **Creatures** in a mob (`creatures[].catalog`), **NPCs with a stat block** (`npc.catalog`) and **items**
   (`items[].catalog`, `offers[].catalog`) that are standard rules entries: `dnd5e:werewolf`,
@@ -260,8 +261,8 @@ as the spec says (`dnd5e` or `dnd5e-2024`), and `ext` uses the namespace of the 
 ## D&D 5e data in `ext.dnd5e`
 
 The format leaves the keys inside `ext.<system>` to whoever writes them, so this is where the
-converter defines them. In a world whose `system` is `dnd5e` (2014 or 2024), write these keys, always
-the same ones, so a host can apply a trap's damage and conditions without reading the prose.
+converter defines them. In a world whose `system` is `dnd5e` or `dnd5e-2024`, the namespace is `dnd5e`
+for both editions: write these keys under `ext.dnd5e`, always the same ones, so a host can apply a trap's damage and conditions without reading the prose.
 
 | On | Key | Value |
 | --- | --- | --- |
